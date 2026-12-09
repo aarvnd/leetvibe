@@ -41,5 +41,13 @@
     "tsx": "^4.19.0",
     "typescript": "^5.6.0",
     "vitest": "^5.1.2"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/aarvnd/leetvibe.git"
+  },
+  "homepage": "https://github.com/aarvnd/leetvibe#readme",
+  "bugs": {
+    "url": "https://github.com/aarvnd/leetvibe/issues"
   }
 }
