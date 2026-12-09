@@ -7,6 +7,15 @@ submit with your LeetCode account, and see your streak, all without leaving the 
 
 ![LeetVibe home screen](docs/screenshots/home.svg)
 
+## Watch the launch video
+
+[![Watch the LeetVibe launch video](docs/launch-video.jpg)](https://github.com/aarvnd/leetvibe/releases/download/v0.1.1/leetvibe-launch-en.mp4)
+
+98 seconds: install, sign in, solve, sheets, local AI, GitHub sync.
+[English](https://github.com/aarvnd/leetvibe/releases/download/v0.1.1/leetvibe-launch-en.mp4) ·
+[Hinglish](https://github.com/aarvnd/leetvibe/releases/download/v0.1.1/leetvibe-launch-hinglish.mp4) ·
+[both audio tracks in one file](https://github.com/aarvnd/leetvibe/releases/download/v0.1.1/leetvibe-launch-dual-audio.mov)
+
 ## Features
 
 - Sign in with the session of a browser you already use (Chrome, Brave, Arc, Dia, Edge, Chromium,
