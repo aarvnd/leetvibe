@@ -3,7 +3,7 @@
 LeetCode in your terminal. Browse and search problems, write code in your own editor, run and
 submit with your LeetCode account, and see your streak, all without leaving the terminal.
 
-> Status: early development. Not published to npm yet.
+> Now on npm: `npm install -g leetvibe`, then run `leetvibe`. Free and open source (MIT).
 
 ![LeetVibe home screen](docs/screenshots/home.svg)
 
