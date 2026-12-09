@@ -8,7 +8,12 @@ import type { RepoFile } from './layout.js';
 
 const execFileAsync = promisify(execFile);
 
-async function git(args: string[], cwd?: string, timeout = 120_000): Promise<string> {
+async function git(
+  args: string[],
+  cwd?: string,
+  timeout = 120_000,
+  extraEnv: Record<string, string> = {},
+): Promise<string> {
   const { stdout } = await execFileAsync('git', args, {
     cwd,
     timeout,
@@ -18,6 +23,7 @@ async function git(args: string[], cwd?: string, timeout = 120_000): Promise<str
       // Never stop to ask for a password: fail so the app can fall back to a token.
       GIT_TERMINAL_PROMPT: '0',
       GIT_SSH_COMMAND: process.env.GIT_SSH_COMMAND ?? 'ssh -o BatchMode=yes -o ConnectTimeout=10',
+      ...extraEnv,
     },
   });
   return stdout.trim();
@@ -150,7 +156,7 @@ export class GitBackend {
   }
 
   /** Returns false when the files are already identical in the repo. */
-  async commit(files: RepoFile[], commitMessage: string): Promise<boolean> {
+  async commit(files: RepoFile[], commitMessage: string, when?: Date): Promise<boolean> {
     await this.prepare();
     if (!this.identified) {
       const name = await git(['config', 'user.name'], this.dir).catch(() => '');
@@ -173,7 +179,13 @@ export class GitBackend {
       () => true,
     );
     if (!changed) return false;
-    await git(['commit', '--quiet', '-m', commitMessage], this.dir);
+    const stamp = when?.toISOString();
+    await git(
+      ['commit', '--quiet', '-m', commitMessage],
+      this.dir,
+      undefined,
+      stamp ? { GIT_AUTHOR_DATE: stamp, GIT_COMMITTER_DATE: stamp } : {},
+    );
     return true;
   }
 

@@ -60,7 +60,42 @@ export class ApiBackend {
   /** What the branch looks like, including commits made here that the branch does not point at yet. */
   private state: { head: string | null; tree: string | null; dirs: string[] } | null = null;
   /** Commits created on GitHub but not yet on the branch, kept so they can be redone on a newer tip. */
-  private pending: Array<{ files: RepoFile[]; message: string }> = [];
+  private pending: Array<{ files: RepoFile[]; message: string; when?: Date }> = [];
+  private who: Promise<{ name: string; email: string }> | null = null;
+
+  /**
+   * Name and email for a dated commit. GitHub fills these in by itself only when the commit has no
+   * author block at all, and a date needs one. Asked once, and only when a date is wanted.
+   */
+  private identity(): Promise<{ name: string; email: string }> {
+    this.who ??= (async () => {
+      const res = await fetch('https://api.github.com/user', {
+        headers: {
+          authorization: `Bearer ${this.token}`,
+          accept: 'application/vnd.github+json',
+          'x-github-api-version': '2022-11-28',
+          'user-agent': 'leetvibe',
+        },
+        redirect: 'error',
+        signal: AbortSignal.timeout(30_000),
+      });
+      const text = await res.text();
+      if (!res.ok) throw new GitHubError(describe(res.status, text), res.status);
+      const user = JSON.parse(text) as { id?: number; login?: string; name?: string | null; email?: string | null };
+      if (!user.login || !user.id) throw new GitHubError('GitHub did not say whose token this is', 500);
+      // The noreply address is tied to the account, so the commit counts on the profile.
+      return { name: user.name || user.login, email: user.email || `${user.id}+${user.login}@users.noreply.github.com` };
+    })();
+    this.who.catch(() => (this.who = null));
+    return this.who;
+  }
+
+  /** The author and committer blocks for a commit dated `when`; nothing when it is dated now. */
+  private async signature(when?: Date): Promise<{ author?: object; committer?: object }> {
+    if (!when) return {};
+    const by = { ...(await this.identity()), date: when.toISOString() };
+    return { author: by, committer: by };
+  }
 
   /** Commit sha at the tip of the branch, or null for an empty repo. */
   private async head(): Promise<string | null> {
@@ -94,8 +129,9 @@ export class ApiBackend {
    * Returns false when the files are already identical in the repo.
    * The commit exists on GitHub afterwards, but the branch only moves on flush().
    */
-  async commit(files: RepoFile[], message: string): Promise<boolean> {
+  async commit(files: RepoFile[], message: string, when?: Date): Promise<boolean> {
     const state = await this.load();
+    const signature = await this.signature(when);
     if (!state.head) {
       // The Git Data API does not work on an empty repo: create the files one by one.
       for (const file of files) {
@@ -103,6 +139,7 @@ export class ApiBackend {
           message,
           branch: this.branch,
           content: Buffer.from(file.content).toString('base64'),
+          ...signature,
         });
       }
       this.state = null;
@@ -117,6 +154,7 @@ export class ApiBackend {
       message,
       tree: tree.sha,
       parents: [state.head],
+      ...signature,
     });
     state.head = commit.sha;
     state.tree = tree.sha;
@@ -124,7 +162,7 @@ export class ApiBackend {
       const top = file.path.split('/')[0]!;
       if (file.path.includes('/') && !state.dirs.includes(top)) state.dirs.push(top);
     }
-    this.pending.push({ files, message });
+    this.pending.push({ files, message, when });
     return true;
   }
 
@@ -144,7 +182,7 @@ export class ApiBackend {
       const redo = this.pending;
       this.pending = [];
       this.state = null;
-      for (const entry of redo) await this.commit(entry.files, entry.message);
+      for (const entry of redo) await this.commit(entry.files, entry.message, entry.when);
       if (this.pending.length > 0) await this.moveBranch();
     }
   }

@@ -240,16 +240,19 @@ export interface AcceptedSubmission {
   memory: string;
   runtimePercentile: number | null;
   memoryPercentile: number | null;
+  /** When it was submitted, in Unix seconds; null when LeetCode did not say */
+  timestamp: number | null;
 }
 
 /** The most recent accepted submission of the signed-in user for a problem, with its code. */
 export async function latestAccepted(client: Client, slug: string): Promise<AcceptedSubmission | null> {
   const list = await client.gql<{
-    questionSubmissionList: { submissions: Array<{ id: string; statusDisplay: string; lang: string }> } | null;
+    questionSubmissionList: { submissions: Array<{ id: string; statusDisplay: string; lang: string; timestamp?: string | number | null }>;
+    } | null;
   }>(
     `query submissionList($offset: Int!, $limit: Int!, $questionSlug: String!) {
       questionSubmissionList(offset: $offset, limit: $limit, questionSlug: $questionSlug) {
-        submissions { id statusDisplay lang }
+        submissions { id statusDisplay lang timestamp }
       }
     }`,
     { offset: 0, limit: 20, questionSlug: slug },
@@ -287,5 +290,6 @@ export async function latestAccepted(client: Client, slug: string): Promise<Acce
     memory: detail.memoryDisplay ?? '',
     runtimePercentile: detail.runtimePercentile,
     memoryPercentile: detail.memoryPercentile,
+    timestamp: /^\d{9,11}$/.test(String(accepted.timestamp ?? '')) ? Number(accepted.timestamp) : null,
   };
 }

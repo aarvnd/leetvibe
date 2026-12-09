@@ -16,6 +16,21 @@ export interface SyncItem {
   memory: string;
   runtimePercentile: number | null;
   memoryPercentile: number | null;
+  /** When the solution was accepted on LeetCode, in Unix seconds. The commit carries this date. */
+  solvedAt?: number | null;
+}
+
+const EARLIEST = Date.UTC(2015, 0, 1) / 1000; // LeetCode opened in 2015
+
+/**
+ * The date a solution's commit should carry: the day it was accepted, so a backfill does not put a
+ * year of work on one day. undefined (commit dated now) when the time is missing or impossible.
+ */
+export function commitDate(item: Pick<SyncItem, 'solvedAt'>, now = Date.now()): Date | undefined {
+  const at = item.solvedAt;
+  if (typeof at !== 'number' || !Number.isInteger(at)) return undefined;
+  if (at < EARLIEST || at * 1000 > now + 60_000) return undefined;
+  return new Date(at * 1000);
 }
 
 export interface RepoFile {

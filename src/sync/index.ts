@@ -5,11 +5,12 @@ import type { GitHubConfig } from '../lib/config.js';
 import { ApiBackend } from './api.js';
 import fs from 'node:fs';
 import { assertBranch, candidateRemotes, connectGit, GitBackend, repoDir } from './git.js';
-import { commitMessage, filesFor, parseRepo, type RepoFile, type SyncItem } from './layout.js';
+import { commitDate, commitMessage, filesFor, parseRepo, type RepoFile, type SyncItem } from './layout.js';
 
 export interface Backend {
   listDirs(): Promise<string[]>;
-  commit(files: RepoFile[], message: string): Promise<boolean>;
+  /** `when` dates the commit (author and committer); left out, the commit is dated now. */
+  commit(files: RepoFile[], message: string, when?: Date): Promise<boolean>;
   flush(): Promise<void>;
 }
 
@@ -57,14 +58,16 @@ export async function syncItem(
   options: { push?: boolean } = {},
 ): Promise<'pushed' | 'unchanged'> {
   const existing = await backend.listDirs();
-  const changed = await backend.commit(filesFor(item, existing), commitMessage(item));
+  const changed = await backend.commit(filesFor(item, existing), commitMessage(item), commitDate(item));
   if (changed && options.push !== false) await backend.flush();
   return changed ? 'pushed' : 'unchanged';
 }
 
 export function toItem(
   problem: Pick<Problem, 'id' | 'slug' | 'title' | 'difficulty' | 'content'> & { paidOnly?: boolean },
-  solution: Pick<SyncItem, 'lang' | 'code' | 'runtime' | 'memory' | 'runtimePercentile' | 'memoryPercentile'>,
+  solution: Pick<SyncItem, 'lang' | 'code' | 'runtime' | 'memory' | 'runtimePercentile' | 'memoryPercentile'> & {
+    timestamp?: number | null;
+  },
 ): SyncItem {
   return {
     id: problem.id,
@@ -80,6 +83,7 @@ export function toItem(
     memory: solution.memory,
     runtimePercentile: solution.runtimePercentile,
     memoryPercentile: solution.memoryPercentile,
+    solvedAt: solution.timestamp ?? null,
   };
 }
 
