@@ -2,6 +2,7 @@ import { Box, Text } from 'ink';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { browserLogin, findLoginBrowsers, LoginCancelled, type LoginBrowser } from '../auth/browserLogin.js';
 import { detectSession, verifySession } from '../auth/detect.js';
+import { parsePasted } from '../auth/paste.js';
 import type { Session } from '../auth/store.js';
 import { useApp } from './context.js';
 import { C, Keys, TitleBar } from './kit.js';
@@ -24,13 +25,18 @@ function PasteField({
   onCancel: () => void;
 }) {
   const [value, setValue] = useState('');
+  const lastInput = useRef(0);
   useKeys((input, key) => {
     if (key.escape) return onCancel();
     if (key.return) {
+      // A line break inside pasted text arrives right after other characters: that is not "enter".
+      if (Date.now() - lastInput.current < 80) return;
       if (value.trim()) onSubmit(value.trim());
       return;
     }
-    setValue(applyKey(value, input, key).replace(/\s/g, ''));
+    lastInput.current = Date.now();
+    // Long pasted text arrives in several pieces before the screen redraws: build on the latest value.
+    setValue((current) => applyKey(current, input, key).replace(/\s/g, ''));
   });
   // Never echo a cookie: someone may be looking at the screen or recording it.
   const shown = value ? `${'•'.repeat(Math.min(value.length, 24))} ${value.length} characters` : '';
@@ -130,7 +136,7 @@ export function Login() {
     try {
       const user = await verifySession(session);
       if (user) return signIn(session, user);
-      setError('LeetCode did not accept those cookies. Copy them again from a signed-in tab.');
+      setError('LeetCode did not accept that. Copy it again from a tab where you are signed in.');
     } catch (cause) {
       setError(errorMessage(cause));
     }
@@ -143,7 +149,7 @@ export function Login() {
   };
   // One entry for every installed browser, so the person picks the one they like.
   const windowSignIn = loginBrowsers.map((choice) => ({
-    label: `Sign in in a ${choice.name} window`,
+    label: `Sign in in ${/^[AEIOU]/.test(choice.name) ? 'an' : 'a'} ${choice.name} window`,
     hint: 'sign in there, then close it',
     run: () => void viaBrowser(choice),
   }));
@@ -155,7 +161,7 @@ export function Login() {
   // macOS can read the session of the browser you already use, so that comes first there.
   const actions: Array<{ label: string; hint?: string; run: () => void }> = [
     ...(isMac ? [findSession, ...windowSignIn] : [...windowSignIn, findSession]),
-    { label: 'Paste cookies manually', run: paste },
+    { label: 'Paste from my browser', hint: 'works with the browser you already use', run: paste },
     { label: 'Continue without signing in', hint: 'browse and read only', run: back },
   ];
 
@@ -185,17 +191,40 @@ export function Login() {
       ) : null}
       {step === 'session' || step === 'csrf' ? (
         <Box flexDirection="column">
-          <Text color={C.muted}>
-            {' '}In your browser: open leetcode.com → DevTools → Application → Cookies → leetcode.com
-          </Text>
+          {step === 'session' ? (
+            <Box paddingX={1} flexDirection="column">
+              <Text color={C.muted}>In a browser where you are signed in to leetcode.com:</Text>
+              <Text>
+                <Text color={C.accent} bold>1 </Text>Press F12, open the <Text bold>Network</Text> tab, then reload the page.
+              </Text>
+              <Text>
+                <Text color={C.accent} bold>2 </Text>Click the first row in the list (leetcode.com).
+              </Text>
+              <Text>
+                <Text color={C.accent} bold>3 </Text>Under Request Headers, right-click <Text bold>Cookie</Text> → Copy value. Paste it here.
+              </Text>
+              <Text color={C.muted}>Never share that text with anyone: it is your login.</Text>
+            </Box>
+          ) : (
+            <Text color={C.muted}>
+              {' '}One more: DevTools → Application → Cookies → leetcode.com → copy the value of csrftoken.
+            </Text>
+          )}
           <Text> </Text>
           {step === 'session' ? (
             <PasteField
               key="session"
-              label="LEETCODE_SESSION"
+              label="Paste"
               onCancel={() => setStep('menu')}
               onSubmit={(value) => {
-                setPasted(value);
+                const found = parsePasted(value);
+                if (found.session && found.csrf) return void verify({ session: found.session, csrf: found.csrf });
+                if (!found.session) {
+                  setError('That text has no LEETCODE_SESSION in it. Copy the whole Cookie value and paste again.');
+                  return;
+                }
+                setError('');
+                setPasted(found.session);
                 setStep('csrf');
               }}
             />
@@ -204,7 +233,7 @@ export function Login() {
               key="csrf"
               label="csrftoken"
               onCancel={() => setStep('menu')}
-              onSubmit={(value) => void verify({ session: pasted, csrf: value })}
+              onSubmit={(value) => void verify({ session: pasted, csrf: parsePasted(value).csrf ?? value })}
             />
           )}
           <Text> </Text>

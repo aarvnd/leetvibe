@@ -160,7 +160,10 @@ has (`LEETCODE_SESSION` and `csrftoken`). There are three ways to give it them:
   (not a network port), and deletes the profile. It never touches your normal browser profile. Press
   `esc` to cancel.
 - **The browser you already use (macOS, and Firefox on any system).** See below.
-- **Paste the cookies.** In your browser: leetcode.com → DevTools (`F12`) → Application → Cookies.
+- **Paste from the browser you already use (any system, any browser).** On leetcode.com press `F12`,
+  open the Network tab, reload, click the first row, and under Request Headers right-click `Cookie` →
+  Copy value. Paste that one line into LeetVibe: it picks the two cookies out of it. A "Copy as cURL"
+  command works too. Treat that text like a password.
 
 - On macOS it reads them from your browser's cookie store. For Chromium browsers the cookies are
   encrypted, so macOS asks you once to allow access to that browser's "Safe Storage" keychain item.

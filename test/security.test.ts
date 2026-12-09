@@ -191,3 +191,20 @@ describe('/update command', () => {
     expect(COMMANDS.some((command) => command.name === 'update')).toBe(true);
   });
 });
+
+describe('pasted sign-in text', () => {
+  const jwt = 'eyJhbGciOiJIUzI1NiJ9.eyJ1c2VyIjoiYSJ9.c2lnbmF0dXJlLXZhbHVl';
+  const csrf = 'AbCdEf0123456789AbCdEf0123456789';
+  it('finds both cookies in a Cookie header and in a cURL command', async () => {
+    const { parsePasted } = await import('../src/auth/paste.js');
+    expect(parsePasted(`gr_user_id=1; csrftoken=${csrf}; LEETCODE_SESSION=${jwt}; _ga=GA1.2`)).toEqual({ session: jwt, csrf });
+    expect(parsePasted(`curl 'https://leetcode.com/' \\\n  -H 'cookie: LEETCODE_SESSION=${jwt}; csrftoken=${csrf}' \\\n  -H 'x: y'`)).toEqual({ session: jwt, csrf });
+    expect(parsePasted(`curl ^"https://leetcode.com/^" -b ^"csrftoken=${csrf}; LEETCODE_SESSION=${jwt}^"`)).toEqual({ session: jwt, csrf });
+  });
+  it('takes a bare token as the session and rejects other text', async () => {
+    const { parsePasted } = await import('../src/auth/paste.js');
+    expect(parsePasted(jwt)).toEqual({ session: jwt });
+    expect(parsePasted('hello there')).toEqual({});
+    expect(parsePasted(`csrftoken=${csrf}`)).toEqual({ session: undefined, csrf });
+  });
+});
