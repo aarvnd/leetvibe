@@ -17,6 +17,7 @@ submit with your LeetCode account, and see your streak, all without leaving the 
 - Local AI help (hints, explanations, code review) from a model running on your machine
 - GitHub sync: accepted solutions are committed to your repo, with a backfill for old ones
 - Run against sample or custom testcases, and submit, with the verdict shown in the terminal
+- Popular DSA sheets (Striver, NeetCode, Blind 75, Arsh Goyal, Fraz and more) with your progress on each
 - Streak, yearly heatmap and solved counts
 - A prompt with `/` commands
 
@@ -24,6 +25,26 @@ submit with your LeetCode account, and see your streak, all without leaving the 
 
 - Node.js 22.13 or newer
 - macOS for automatic browser sign-in. On Linux and Windows, paste the cookies.
+
+## Install
+
+1. Install [Node.js](https://nodejs.org) 22.13 or newer. Check with `node --version`.
+2. Install LeetVibe:
+
+   ```sh
+   npm install -g leetvibe
+   ```
+
+3. Start it:
+
+   ```sh
+   leetvibe
+   ```
+
+4. Sign in when it asks (or skip and only browse), then type `/help` to see every command.
+
+To try it without installing: `npx leetvibe`. To update by hand: `npm install -g leetvibe@latest`
+(it also updates itself, see [Updates](#updates)). To remove it: `npm uninstall -g leetvibe`.
 
 ## Run from source
 
@@ -65,7 +86,17 @@ running on your machine (see [Local AI help](#local-ai-help)); the picture uses 
 
 ![Stats](docs/screenshots/stats.svg)
 
-**7. Keep your solutions on GitHub.** `/github owner/repo` connects a repo. After that every accepted
+**7. Follow a DSA sheet.** `/sheets` lists popular sheets (Striver, NeetCode, Blind 75 and more) with
+how much of each you have solved.
+
+![Sheets](docs/screenshots/sheets.svg)
+
+Open one to see its problems topic by topic. `enter` opens a problem, `n` jumps to the next one you
+have not solved.
+
+![A sheet's problems](docs/screenshots/sheet.svg)
+
+**8. Keep your solutions on GitHub.** `/github owner/repo` connects a repo. After that every accepted
 submission is pushed in the background, and "Backfill old solutions" copies your past ones.
 
 ![GitHub sync](docs/screenshots/github.svg)
