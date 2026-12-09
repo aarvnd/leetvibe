@@ -11,8 +11,11 @@ submit with your LeetCode account, and see your streak, all without leaving the 
 
 https://github.com/user-attachments/assets/b5fef570-f0f6-42bc-8df9-9740432ff31c
 
-98 seconds: install, sign in, solve, sheets, local AI, GitHub sync.
-[Watch in Hinglish, or in full quality](https://aarvnd.github.io/leetvibe/)
+98 seconds: install, sign in, solve, sheets, local AI, GitHub sync. The same video in Hinglish:
+
+https://github.com/user-attachments/assets/68ec7708-adb0-4fc3-99ef-6569521ac2db
+
+[Watch both in full quality](https://aarvnd.github.io/leetvibe/)
 
 ## Features
 
