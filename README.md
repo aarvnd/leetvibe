@@ -224,11 +224,8 @@ problem statement, and a message like `Time: 2 ms (98.50%) | Memory: 44 MB (60.1
 folder that already exists for the same problem is reused, so repos made with LeetSync keep working.
 
 Pushes and the backfill run in the background; the status line shows what they are doing. If
-LeetCode rate limits a backfill, LeetVibe first slows down. If that is not enough it turns on
-Cloudflare WARP when WARP is already installed and off (and turns it off again when the app closes),
-or switches between IPv4 and IPv6 when your network has both, and otherwise waits 1, 2 and 4 minutes
-before it continues. To keep it away from WARP, add `"network": { "warp": false }` to
-`~/.config/leetvibe/config.json`.
+LeetCode rate limits a backfill, LeetVibe first slows down, then waits 1, 2 and 4 minutes, and stops
+if the limit is still there. It never changes your network route to get around a limit.
 
 ## Local AI help
 
@@ -237,6 +234,11 @@ Ollama (11434), LM Studio (1234), llama.cpp (8080) and Jan (1337). The problem, 
 result are sent to that local server only. Nothing goes to a cloud service. A server on another
 machine is refused unless you set `"allowRemote": true` under `ai` in the config, and the pane then
 shows that host instead of "runs on this machine".
+
+On an Apple silicon Mac with macOS 26 or later and Apple Intelligence turned on, LeetVibe uses the
+model built into macOS when no local server is running, so there is nothing to install. That model
+also runs on the Mac itself. It is small: good for hints and explanations, weaker than a code model at
+long reviews, and long problems and code are shortened to fit it.
 
 ## Updates
 

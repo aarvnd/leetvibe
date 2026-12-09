@@ -1,3 +1,6 @@
+import { spawn } from 'node:child_process';
+import { existsSync } from 'node:fs';
+import { fileURLToPath } from 'node:url';
 import type { AiConfig } from '../lib/config.js';
 import { clean } from '../lib/text.js';
 
@@ -39,6 +42,50 @@ export function pickModel(models: string[], preferred?: string): string {
   return models.find((model) => /cod(e|er)/i.test(model)) ?? models.find((model) => !/embed/i.test(model)) ?? models[0]!;
 }
 
+/** Marks the model built into macOS (Apple Intelligence), which is not an HTTP server. */
+export const APPLE_URL = 'apple://on-device';
+const APPLE_MODEL = 'on-device model';
+const appleHelper = fileURLToPath(new URL('../../vendor/leetvibe-apple-ai', import.meta.url));
+
+export function isApple(baseUrl: string): boolean {
+  return baseUrl === APPLE_URL;
+}
+
+/** The Mac's own model, when this Mac has Apple Intelligence turned on and ready. */
+export async function detectApple(): Promise<AiServer | null> {
+  if (process.platform !== 'darwin' || process.arch !== 'arm64' || !existsSync(appleHelper)) return null;
+  const ready = await new Promise<boolean>((resolve) => {
+    const child = spawn(appleHelper, ['check'], { stdio: 'ignore', timeout: 5000 });
+    child.on('error', () => resolve(false));
+    child.on('close', (code) => resolve(code === 0));
+  });
+  return ready ? { name: 'Apple Intelligence', baseUrl: APPLE_URL, model: APPLE_MODEL, models: [APPLE_MODEL] } : null;
+}
+
+async function* streamApple(messages: ChatMessage[], signal: AbortSignal): AsyncGenerator<string> {
+  const child = spawn(appleHelper, ['chat'], { stdio: ['pipe', 'pipe', 'pipe'], signal });
+  let problem = '';
+  child.stderr.setEncoding('utf8').on('data', (text: string) => (problem += text));
+  // Settles once, and never rejects: a cancel arrives here as an error and is rethrown below.
+  const closed = new Promise<{ code: number | null; error?: Error }>((resolve) => {
+    child.on('error', (error) => resolve({ code: null, error }));
+    child.on('close', (code) => resolve({ code }));
+  });
+  child.stdin.on('error', () => {});
+  child.stdin.end(JSON.stringify({ messages }));
+  child.stdout.setEncoding('utf8');
+  try {
+    for await (const text of child.stdout as AsyncIterable<string>) {
+      if (text) yield clean(text);
+    }
+  } catch {
+    // the stream breaks when the helper is stopped; the reason comes from `closed`
+  }
+  const { code, error } = await closed;
+  if (error) throw error;
+  if (code !== 0) throw new Error(clean(problem.trim()) || 'The Apple Intelligence model stopped unexpectedly.');
+}
+
 /** True when the URL points at this computer. */
 export function isLoopback(baseUrl: string): boolean {
   try {
@@ -51,7 +98,7 @@ export function isLoopback(baseUrl: string): boolean {
 
 /** Where a server runs, for display. */
 export function serverPlace(baseUrl: string): string {
-  if (isLoopback(baseUrl)) return 'runs on this machine';
+  if (isApple(baseUrl) || isLoopback(baseUrl)) return 'runs on this machine';
   try {
     return `REMOTE server: ${new URL(baseUrl).host}`;
   } catch {
@@ -60,7 +107,11 @@ export function serverPlace(baseUrl: string): string {
 }
 
 /** Find a running local LLM server. Nothing is sent anywhere except this machine. */
-export async function detectAi(config?: AiConfig): Promise<AiServer | null> {
+export async function detectAi(
+  config?: AiConfig,
+  /** The Mac's built-in model, tried when no local server answers. */
+  builtIn: () => Promise<AiServer | null> = detectApple,
+): Promise<AiServer | null> {
   // A server on another machine would receive the problem and your code, so it needs allowRemote.
   const custom =
     config?.baseUrl && (isLoopback(config.baseUrl) || config.allowRemote === true)
@@ -71,7 +122,8 @@ export async function detectAi(config?: AiConfig): Promise<AiServer | null> {
     candidates.map(async (candidate) => ({ ...candidate, models: await listModels(candidate.baseUrl) })),
   );
   const server = found.find((candidate) => candidate.models.length > 0);
-  if (!server) return null;
+  // Local servers come first: a model made for code is stronger than the Mac's small built-in one.
+  if (!server) return builtIn();
   return { ...server, model: pickModel(server.models, config?.model) };
 }
 
@@ -86,6 +138,10 @@ export async function* streamChat(
   messages: ChatMessage[],
   signal: AbortSignal,
 ): AsyncGenerator<string> {
+  if (isApple(server.baseUrl)) {
+    yield* streamApple(messages, signal);
+    return;
+  }
   const res = await fetch(`${server.baseUrl}/chat/completions`, {
     method: 'POST',
     headers: { 'content-type': 'application/json' },

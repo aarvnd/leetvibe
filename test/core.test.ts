@@ -4,7 +4,7 @@ import { normalizeRun, normalizeSubmit } from '../src/api/judge.js';
 import { decryptCookie, deriveKey } from '../src/auth/chromium.js';
 import { buildGrid, currentStreak, dayKey, level, longestStreak } from '../src/lib/heatmap.js';
 import { buildMessages, wrapText } from '../src/ai/prompts.js';
-import { pickModel, stripThinking } from '../src/ai/local.js';
+import { APPLE_URL, isApple, pickModel, serverPlace, stripThinking } from '../src/ai/local.js';
 import { startDeviceLogin, waitForDeviceLogin } from '../src/sync/device.js';
 import { SHEET_PROBLEMS, SHEETS } from '../src/data/sheets.js';
 import { isProblemRef } from '../src/lib/text.js';
@@ -237,6 +237,27 @@ describe('ai help', () => {
     expect(messages[1]!.content).toContain('Find two numbers.');
     expect(messages[1]!.content).toContain('Wrong Answer');
     expect(messages.at(-1)).toEqual({ role: 'user', content: 'hint please' });
+  });
+
+  it('gives a small model less text', () => {
+    const long = 'x'.repeat(9000);
+    const history = Array.from({ length: 10 }, (_, i) => ({ role: 'user' as const, content: `turn ${i} ${long}` }));
+    const messages = buildMessages(
+      { title: '1. Two Sum', statement: long, lang: 'Python3', code: long, lastResult: long },
+      history,
+      'hint please',
+      true,
+    );
+    const total = messages.reduce((sum, message) => sum + message.content.length, 0);
+    expect(total).toBeLessThan(10000);
+    expect(messages.at(-1)).toEqual({ role: 'user', content: 'hint please' });
+    expect(messages).toHaveLength(3 + 4 + 1);
+  });
+
+  it('treats the Mac model as on this machine', () => {
+    expect(isApple(APPLE_URL)).toBe(true);
+    expect(isApple('http://127.0.0.1:11434/v1')).toBe(false);
+    expect(serverPlace(APPLE_URL)).toBe('runs on this machine');
   });
 
   it('wraps long lines', () => {

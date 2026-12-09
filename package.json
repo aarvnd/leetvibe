@@ -9,7 +9,8 @@
     "leetvibe": "dist/cli.js"
   },
   "files": [
-    "dist"
+    "dist",
+    "vendor"
   ],
   "engines": {
     "node": ">=22.13"
@@ -19,7 +20,8 @@
     "build": "npm run clean && tsc",
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
-    "prepublishOnly": "npm run typecheck && npm test && npm run build",
+    "build:native": "node scripts/build-native.mjs",
+    "prepublishOnly": "npm run typecheck && npm test && npm run build && npm run build:native",
     "clean": "node -e \"require('node:fs').rmSync('dist',{recursive:true,force:true})\""
   },
   "keywords": [

@@ -2,7 +2,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { Box, Text } from 'ink';
 import { useEffect, useMemo, useReducer, useRef, useState } from 'react';
-import { detectAi, streamChat, stripThinking, type AiServer, type ChatMessage } from '../ai/local.js';
+import { detectAi, isApple, streamChat, stripThinking, type AiServer, type ChatMessage } from '../ai/local.js';
 import { buildMessages, PRESETS } from '../ai/prompts.js';
 import {
   JudgeTimeout,
@@ -328,6 +328,7 @@ export function ProblemView({ slug }: { slug: string }) {
         },
         history.current,
         text,
+        isApple(server.baseUrl),
       );
       for await (const delta of streamChat(server, messages, controller.signal)) {
         answer += delta;

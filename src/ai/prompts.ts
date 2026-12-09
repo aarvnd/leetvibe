@@ -44,20 +44,27 @@ function clip(text: string, max: number): string {
 }
 
 /** Messages for the model: the tutor role, the problem and code as context, then the conversation. */
-export function buildMessages(context: AiContext, history: ChatMessage[], question: string): ChatMessage[] {
+export function buildMessages(
+  context: AiContext,
+  history: ChatMessage[],
+  question: string,
+  /** A small model with a short context (the Mac's built-in one) gets less text. */
+  compact = false,
+): ChatMessage[] {
+  const size = compact ? { text: 3000, result: 500, turns: 4, turn: 600 } : { text: 6000, result: 1500, turns: 8, turn: Infinity };
   const background = [
     `Problem: ${context.title}`,
-    clip(context.statement, 6000),
+    clip(context.statement, size.text),
     '',
     `My current ${context.lang} code:`,
-    clip(context.code.trim() || '(nothing written yet)', 6000),
-    ...(context.lastResult ? ['', `Last result: ${clip(context.lastResult, 1500)}`] : []),
+    clip(context.code.trim() || '(nothing written yet)', size.text),
+    ...(context.lastResult ? ['', `Last result: ${clip(context.lastResult, size.result)}`] : []),
   ].join('\n');
   return [
     { role: 'system', content: SYSTEM },
     { role: 'user', content: background },
     { role: 'assistant', content: 'Understood. What do you need help with?' },
-    ...history.slice(-8),
+    ...history.slice(-size.turns).map((turn) => ({ ...turn, content: clip(turn.content, size.turn) })),
     { role: 'user', content: question },
   ];
 }

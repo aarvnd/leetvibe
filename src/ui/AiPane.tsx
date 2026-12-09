@@ -47,6 +47,13 @@ export function AiPane({
           leaves your computer.
         </Text>
         <Text> </Text>
+        {process.platform === 'darwin' && process.arch === 'arm64' && (
+          <Text color={C.muted} wrap="wrap">
+            On this Mac you can also turn on Apple Intelligence in System Settings; LeetVibe then uses the
+            model built into macOS and you install nothing.
+          </Text>
+        )}
+        {process.platform === 'darwin' && process.arch === 'arm64' && <Text> </Text>}
         <Text wrap="wrap">
           1. Install <Text color={C.accent}>Ollama</Text> (ollama.com) or <Text color={C.accent}>LM Studio</Text>
         </Text>

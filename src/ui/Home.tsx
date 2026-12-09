@@ -78,7 +78,7 @@ export function Home() {
         setNotice('Looking for a local model…');
         void detectAi(args ? { baseUrl: config.ai?.baseUrl ?? '', model: args } : config.ai).then((server) => {
           if (!server) {
-            return setNotice('No local model is running. Start Ollama or LM Studio, then try /ai again.');
+            return setNotice('No local model is running. Start Ollama or LM Studio (or turn on Apple Intelligence on a Mac), then try /ai again.');
           }
           if (args && !server.models.includes(args)) {
             return setNotice(`${server.name} has no model "${args}". Available: ${server.models.join(', ')}`);
