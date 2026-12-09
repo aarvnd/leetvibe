@@ -1,0 +1,51 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>LeetVibe Connect</title>
+<link rel="stylesheet" href="confirm.css">
+</head>
+<body>
+<main>
+  <h1><b>LeetVibe</b>Connect</h1>
+
+  <section id="ask">
+    <p>LeetVibe in your terminal wants to sign in with the LeetCode account of this browser.</p>
+    <p class="label">Code — it must match your terminal</p>
+    <div class="code" id="code"></div>
+    <p class="note">Only connect if you just chose "Sign in with my browser" in LeetVibe and the code is the same. Your session goes to LeetVibe on this computer and nowhere else.</p>
+    <div class="row">
+      <button id="connect" class="primary">Connect</button>
+      <button id="cancel">Cancel</button>
+    </div>
+  </section>
+
+  <section id="signin" hidden>
+    <p>This browser is not signed in to LeetCode.</p>
+    <p class="note">Sign in on leetcode.com, then come back to this window and try again.</p>
+    <div class="row">
+      <button id="openLeetCode" class="primary">Open leetcode.com</button>
+      <button id="retry">Try again</button>
+    </div>
+  </section>
+
+  <section id="working" hidden><p>Connecting…</p></section>
+
+  <section id="done" hidden>
+    <p class="good">Connected<span id="who"></span>.</p>
+    <p class="note">Go back to your terminal. This window closes by itself.</p>
+  </section>
+
+  <section id="failed" hidden>
+    <p class="bad" id="error"></p>
+    <div class="row">
+      <button id="again" class="primary">Try again</button>
+      <button id="close">Close</button>
+    </div>
+  </section>
+
+  <section id="invalid" hidden><p class="bad">This window was not opened by LeetVibe. Close it.</p></section>
+</main>
+<script src="confirm.js"></script>
+</body>
+</html>

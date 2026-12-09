@@ -36,8 +36,8 @@ https://github.com/user-attachments/assets/68ec7708-adb0-4fc3-99ef-6569521ac2db
 ## Requirements
 
 - Node.js 22.13 or newer
-- To sign in: Chrome, Edge, Brave or Chromium (any system), or Firefox. On macOS it can also reuse the
-  session of the browser you already use.
+- To sign in with one click: Chrome, Edge or Brave with the [LeetVibe Connect](extension/) extension, or
+  Firefox. On macOS it can also reuse the session of the browser you already use.
 
 ## Install
 
@@ -153,12 +153,12 @@ Solutions are saved in `~/leetvibe/<number>-<slug>/`.
 LeetCode has no public API or login for tools, so LeetVibe uses the two cookies a signed-in browser
 has (`LEETCODE_SESSION` and `csrftoken`). There are three ways to give it them:
 
-- **A sign-in window (Windows, Linux, macOS).** The menu lists every supported browser you have
-  installed (Chrome, Edge, Brave, Chromium, and Dia on macOS); pick one. LeetVibe opens it in a fresh, empty profile on LeetCode's sign-in page. It is a plain browser window, so every way of
-  signing in works, Google and GitHub included. Sign in, then close that window: LeetVibe then opens
-  that profile once more without a window, reads the two LeetCode cookies from it over a private pipe
-  (not a network port), and deletes the profile. It never touches your normal browser profile. Press
-  `esc` to cancel.
+- **With your browser, one click (Windows, Linux, macOS).** Choose "Sign in with my browser".
+  LeetVibe opens a small page that it serves itself on `127.0.0.1` and shows a four-letter code. The
+  [LeetVibe Connect](extension/) extension (Chrome, Edge, Brave) shows the same code in its own box;
+  click **Connect** and it hands the two LeetCode cookies to LeetVibe on your computer, and to
+  nothing else. It works however you sign in to LeetCode, Google and GitHub included. The first time,
+  the page helps you add the extension.
 - **The browser you already use (macOS, and Firefox on any system).** See below.
 - **Paste from the browser you already use (any system, any browser).** On leetcode.com press `F12`,
   open the Network tab, reload, click the first row, and under Request Headers right-click `Cookie` →

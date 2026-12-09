@@ -1,5 +1,3 @@
-import { spawn } from 'node:child_process';
-
 /**
  * "Sign in with GitHub" for a terminal app (OAuth device flow): the app shows a short code,
  * the user types it on github.com in their browser and approves, and GitHub hands the app a token.
@@ -86,21 +84,4 @@ export async function waitForDeviceLogin(
   throw new Error('The code expired before it was approved. Try again.');
 }
 
-/** Opens a page in the default browser; returns false when that is not possible. */
-export function openBrowser(url: string): boolean {
-  if (!url.startsWith('https://github.com/')) return false;
-  const [command, args] =
-    process.platform === 'darwin'
-      ? ['open', [url]]
-      : process.platform === 'win32'
-        ? ['cmd', ['/c', 'start', '', url]]
-        : ['xdg-open', [url]];
-  try {
-    spawn(command as string, args as string[], { stdio: 'ignore', detached: true })
-      .on('error', () => {})
-      .unref();
-    return true;
-  } catch {
-    return false;
-  }
-}
+export { openBrowser } from '../lib/open.js';

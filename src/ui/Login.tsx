@@ -1,9 +1,10 @@
 import { Box, Text } from 'ink';
-import { useEffect, useMemo, useRef, useState } from 'react';
-import { browserLogin, findLoginBrowsers, LoginCancelled, type LoginBrowser } from '../auth/browserLogin.js';
+import { useEffect, useRef, useState } from 'react';
+import { ConnectCancelled, INSTALL_URL, startConnect } from '../auth/connect.js';
 import { detectSession, verifySession } from '../auth/detect.js';
 import { parsePasted } from '../auth/paste.js';
 import type { Session } from '../auth/store.js';
+import { openBrowser } from '../lib/open.js';
 import { useApp } from './context.js';
 import { C, Keys, TitleBar } from './kit.js';
 import { Menu } from './Menu.js';
@@ -11,7 +12,7 @@ import { Screen } from './Screen.js';
 import { applyKey, Cursor, errorMessage, Spinner, useKeys } from './util.js';
 import { secretsPlace } from '../auth/store.js';
 
-type Step = 'menu' | 'detecting' | 'browser' | 'session' | 'csrf' | 'verifying';
+type Step = 'menu' | 'detecting' | 'connect' | 'session' | 'csrf' | 'verifying';
 
 const isMac = process.platform === 'darwin';
 
@@ -54,40 +55,50 @@ function PasteField({
   );
 }
 
-/** Shown while the sign-in window is open: esc closes that window. */
-function BrowserWait({ name, reading, onCancel }: { name: string; reading: boolean; onCancel: () => void }) {
+/** Shown while the browser extension is asked: the code here must match the one in its box. */
+function ConnectWait({ code, url, onCancel }: { code: string; url: string; onCancel: () => void }) {
   useKeys((_input, key) => {
     if (key.escape) onCancel();
+    else if (key.return && url) openBrowser(url);
   });
-  if (reading) return <Spinner label="Window closed. Checking with LeetCode…" />;
+  if (!code) return <Spinner label="Starting…" />;
   return (
     <Box flexDirection="column">
-      <Spinner label={`Waiting for you in the ${name} window that just opened…`} />
+      <Spinner label="Waiting for you in your browser…" />
       <Text> </Text>
       <Box paddingX={1} flexDirection="column">
         <Text>
-          <Text color={C.accent} bold>1 </Text>Sign in to LeetCode there, any way you like (Google and GitHub work).
-        </Text>
-        <Text>
-          <Text color={C.accent} bold>2 </Text>When you see your LeetCode home page, <Text bold>close that window</Text>.
+          Code{'  '}
+          <Text color={C.accent} bold>
+            {code.split('').join(' ')}
+          </Text>
         </Text>
         <Text> </Text>
-        <Text color={C.muted}>
-          It is a fresh window, separate from your normal browser. LeetVibe reads the session after you close it.
+        <Text>
+          <Text color={C.accent} bold>1 </Text>A page opened in your browser. The LeetVibe Connect box shows a code.
         </Text>
+        <Text>
+          <Text color={C.accent} bold>2 </Text>If it is the same code as above, click <Text bold>Connect</Text>.
+        </Text>
+        <Text> </Text>
+        <Text color={C.muted}>No page? Open {url} yourself. First time: the page helps you add the extension.</Text>
+        <Text color={C.muted}>Extension: {INSTALL_URL}</Text>
       </Box>
       <Text> </Text>
-      <Keys items={[['esc', 'cancel']]} />
+      <Keys
+        items={[
+          ['enter', 'open the page again'],
+          ['esc', 'cancel'],
+        ]}
+      />
     </Box>
   );
 }
 
 export function Login() {
   const { signIn, back } = useApp();
-  const loginBrowsers = useMemo(findLoginBrowsers, []);
-  const [loginBrowser, setLoginBrowser] = useState<LoginBrowser | null>(null);
   const abort = useRef<AbortController | null>(null);
-  const [reading, setReading] = useState(false);
+  const [connect, setConnect] = useState({ code: '', url: '' });
   useEffect(() => () => abort.current?.abort(), []);
   const [step, setStep] = useState<Step>('menu');
   const [browser, setBrowser] = useState('');
@@ -103,7 +114,7 @@ export function Login() {
       setError(
         isMac
           ? 'No signed-in LeetCode session was found in your browsers. Sign in at leetcode.com first, or use another way below.'
-          : 'No signed-in LeetCode session was found in Firefox. Use the browser window sign-in, or paste the cookies.',
+          : 'No signed-in LeetCode session was found in Firefox. Use "Sign in with my browser" instead.',
       );
     } catch (cause) {
       setError(errorMessage(cause));
@@ -111,21 +122,20 @@ export function Login() {
     setStep('menu');
   };
 
-  const viaBrowser = async (loginBrowser: LoginBrowser) => {
-    setLoginBrowser(loginBrowser);
+  const viaExtension = async () => {
     setError('');
-    setReading(false);
-    setStep('browser');
+    setConnect({ code: '', url: '' });
+    setStep('connect');
     const controller = new AbortController();
     abort.current = controller;
     try {
-      const found = await browserLogin({ browser: loginBrowser, verify: verifySession,
-        signal: controller.signal,
-        onReading: () => setReading(true),
-      });
+      const started = await startConnect({ verify: verifySession, signal: controller.signal });
+      setConnect({ code: started.code, url: started.url });
+      openBrowser(started.url);
+      const found = await started.done;
       return signIn(found.session, found.user);
     } catch (cause) {
-      if (!(cause instanceof LoginCancelled)) setError(errorMessage(cause));
+      if (!(cause instanceof ConnectCancelled)) setError(errorMessage(cause));
     }
     setStep('menu');
   };
@@ -147,12 +157,11 @@ export function Login() {
     setError('');
     setStep('session');
   };
-  // One entry for every installed browser, so the person picks the one they like.
-  const windowSignIn = loginBrowsers.map((choice) => ({
-    label: `Sign in in ${/^[AEIOU]/.test(choice.name) ? 'an' : 'a'} ${choice.name} window`,
-    hint: 'sign in there, then close it',
-    run: () => void viaBrowser(choice),
-  }));
+  const withExtension = {
+    label: 'Sign in with my browser',
+    hint: 'one click, with the LeetVibe Connect extension',
+    run: () => void viaExtension(),
+  };
   const findSession = {
     label: isMac ? 'Find my browser session' : 'Find my Firefox session',
     hint: isMac ? 'if macOS asks, click Allow, not Always Allow' : 'if you are signed in to LeetCode in Firefox',
@@ -160,8 +169,8 @@ export function Login() {
   };
   // macOS can read the session of the browser you already use, so that comes first there.
   const actions: Array<{ label: string; hint?: string; run: () => void }> = [
-    ...(isMac ? [findSession, ...windowSignIn] : [...windowSignIn, findSession]),
-    { label: 'Paste from my browser', hint: 'works with the browser you already use', run: paste },
+    ...(isMac ? [findSession, withExtension] : [withExtension, findSession]),
+    { label: 'Paste from my browser', hint: 'no extension: copy one line from DevTools', run: paste },
     { label: 'Continue without signing in', hint: 'browse and read only', run: back },
   ];
 
@@ -186,8 +195,8 @@ export function Login() {
       {step === 'detecting' ? (
         <Spinner label={browser ? `Checking ${browser}…` : 'Looking for browsers…'} />
       ) : null}
-      {step === 'browser' && loginBrowser ? (
-        <BrowserWait name={loginBrowser.name} reading={reading} onCancel={() => abort.current?.abort()} />
+      {step === 'connect' ? (
+        <ConnectWait code={connect.code} url={connect.url} onCancel={() => abort.current?.abort()} />
       ) : null}
       {step === 'session' || step === 'csrf' ? (
         <Box flexDirection="column">

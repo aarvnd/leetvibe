@@ -148,43 +148,6 @@ describe('auto update', () => {
   });
 });
 
-describe('browser window sign-in', () => {
-  it('finds browsers in the usual places on each system', async () => {
-    const { browserCandidates } = await import('../src/auth/browserLogin.js');
-    const windows = browserCandidates('win32', { PROGRAMFILES: 'C:\\Program Files', LOCALAPPDATA: 'C:\\Users\\a\\AppData\\Local' }, 'C:\\Users\\a');
-    expect(windows.map((entry) => entry.name)).toEqual(['Chrome', 'Edge', 'Brave', 'Chromium']);
-    expect(windows[1]!.paths).toContain('C:\\Program Files\\Microsoft\\Edge\\Application\\msedge.exe');
-    expect(windows[0]!.paths).toContain('C:\\Users\\a\\AppData\\Local\\Google\\Chrome\\Application\\chrome.exe');
-    const mac = browserCandidates('darwin', {}, '/Users/a');
-    expect(mac[0]!.paths[0]).toBe('/Applications/Google Chrome.app/Contents/MacOS/Google Chrome');
-    expect(mac.map((entry) => entry.name)).toContain('Dia');
-    const linux = browserCandidates('linux', { PATH: '/usr/bin:/snap/bin' }, '/home/a');
-    expect(linux[3]!.paths).toContain('/snap/bin/chromium');
-    expect(browserCandidates('linux', {}, '/home/a').every((entry) => entry.paths.length === 0)).toBe(true);
-  });
-
-  it('takes the session only from leetcode.com cookies, and only when both are there', async () => {
-    const { pickSession } = await import('../src/auth/browserLogin.js');
-    const both = [
-      { name: 'LEETCODE_SESSION', value: 'abc', domain: '.leetcode.com' },
-      { name: 'csrftoken', value: 'xyz', domain: 'leetcode.com' },
-    ];
-    expect(pickSession(both)).toEqual({ session: 'abc', csrf: 'xyz' });
-    expect(pickSession([both[1]!])).toBeNull();
-    expect(pickSession([{ ...both[0]!, value: '' }, both[1]!])).toBeNull();
-    // a look-alike site must never supply the session
-    expect(pickSession([{ ...both[0]!, domain: 'evil-leetcode.com' }, { ...both[1]!, domain: 'notleetcode.com' }])).toBeNull();
-  });
-
-  it('splits the debugging pipe into whole messages', async () => {
-    const { splitFrames } = await import('../src/auth/browserLogin.js');
-    const first = splitFrames(Buffer.from('{"id":1}\0{"id":2}\0{"id'));
-    expect(first.frames).toEqual(['{"id":1}', '{"id":2}']);
-    expect(first.rest.toString()).toBe('{"id');
-    expect(splitFrames(Buffer.concat([first.rest, Buffer.from('":3}\0')])).frames).toEqual(['{"id":3}']);
-  });
-});
-
 describe('/update command', () => {
   it('is in the command menu', async () => {
     const { COMMANDS } = await import('../src/ui/Prompt.js');
@@ -206,5 +169,72 @@ describe('pasted sign-in text', () => {
     expect(parsePasted(jwt)).toEqual({ session: jwt });
     expect(parsePasted('hello there')).toEqual({});
     expect(parsePasted(`csrftoken=${csrf}`)).toEqual({ session: undefined, csrf });
+  });
+});
+
+describe('extension sign-in server', () => {
+  const session = 'eyJhbGciOiJIUzI1NiJ9.eyJ1c2VyIjoiYSJ9.c2lnbmF0dXJl';
+  const csrf = 'AbCdEf0123456789AbCdEf0123456789';
+  const user = { isSignedIn: true, username: 'tester', isPremium: false };
+  const origin = 'chrome-extension://abcdefghijklmnopabcdefghijklmnop';
+  const start = async (verify = async () => user as never) => {
+    const { startConnect } = await import('../src/auth/connect.js');
+    const controller = new AbortController();
+    const connect = await startConnect({ verify, signal: controller.signal });
+    connect.done.catch(() => {});
+    const html = await (await fetch(connect.url)).text();
+    const token = html.match(/name="leetvibe-connect" content="([0-9a-f]{64})"/)![1]!;
+    const post = (headers: Record<string, string>, body: unknown = { session, csrf }) =>
+      fetch(`${connect.url}session`, {
+        method: 'POST',
+        headers: { 'content-type': 'application/json', ...headers },
+        body: JSON.stringify(body),
+      });
+    return { connect, controller, token, post, html };
+  };
+
+  it('shows the same code on the page and listens on loopback only', async () => {
+    const { connect, controller, html } = await start();
+    expect(connect.url).toMatch(/^http:\/\/127\.0\.0\.1:\d+\/$/);
+    expect(connect.code).toMatch(/^[A-HJKMNP-Z2-9]{4}$/);
+    expect(html).toContain(`data-code="${connect.code}"`);
+    controller.abort();
+    await expect(connect.done).rejects.toThrow('cancelled');
+  });
+
+  it('refuses a web page, a wrong token and a wrong host', async () => {
+    const { connect, controller, token, post } = await start();
+    expect((await post({ origin: 'https://evil.example', 'x-leetvibe-token': token })).status).toBe(403);
+    expect((await post({ 'x-leetvibe-token': token })).status).toBe(403);
+    expect((await post({ origin, 'x-leetvibe-token': 'a'.repeat(64) })).status).toBe(403);
+    expect((await post({ origin, 'x-leetvibe-token': token }, { session: 'short', csrf })).status).toBe(400);
+    expect((await post({ origin, 'x-leetvibe-token': token }, { session: 'x'.repeat(20000), csrf })).status).toBe(413);
+    const port = new URL(connect.url).port;
+    const rebound = await fetch(`http://localhost:${port}/`).then((r) => r.status, () => 0);
+    expect(rebound === 403 || rebound === 0).toBe(true);
+    controller.abort();
+  });
+
+  it('accepts the extension once, with the right token', async () => {
+    const { connect, token, post } = await start();
+    const answer = await (await post({ origin, 'x-leetvibe-token': token })).json();
+    expect(answer).toEqual({ ok: true, username: 'tester' });
+    await expect(connect.done).resolves.toEqual({ session: { session, csrf }, user });
+    expect((await post({ origin, 'x-leetvibe-token': token })).status).toBe(409);
+  });
+
+  it('keeps waiting when LeetCode says the session is not signed in', async () => {
+    const { controller, token, post } = await start(async () => null);
+    const answer = await (await post({ origin, 'x-leetvibe-token': token })).json();
+    expect(answer.ok).toBe(false);
+    controller.abort();
+  });
+
+  it('opens only its own local page and GitHub', async () => {
+    const { canOpen } = await import('../src/lib/open.js');
+    expect(canOpen('http://127.0.0.1:51234/')).toBe(true);
+    expect(canOpen('https://github.com/login/device')).toBe(true);
+    expect(canOpen('http://127.0.0.1:51234/&calc')).toBe(false);
+    expect(canOpen('http://evil.example/')).toBe(false);
   });
 });
