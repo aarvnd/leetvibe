@@ -13,6 +13,7 @@ import { Login } from './Login.js';
 import { useMouseInput } from './mouse.js';
 import { ProblemList } from './ProblemList.js';
 import { ProblemView } from './ProblemView.js';
+import { Sheets } from './Sheets.js';
 import { Stats } from './Stats.js';
 import { Spinner } from './util.js';
 
@@ -28,6 +29,8 @@ function render(screen: Screen) {
       return <ProblemView slug={screen.slug} />;
     case 'stats':
       return <Stats />;
+    case 'sheets':
+      return <Sheets id={screen.id} />;
     case 'lang':
       return <LangPicker />;
     case 'github':

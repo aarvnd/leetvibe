@@ -55,6 +55,8 @@ export function Home() {
       case 'daily':
         if (daily) return go({ name: 'problem', slug: daily.problem.slug });
         return setNotice('The daily challenge has not loaded yet. Try again in a moment.');
+      case 'sheets':
+        return go({ name: 'sheets' });
       case 'stats':
         if (!user) return setNotice('Sign in first: /login');
         return go({ name: 'stats' });

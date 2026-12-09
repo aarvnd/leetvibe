@@ -10,6 +10,7 @@ export type Screen =
   | { name: 'list'; search?: string }
   | { name: 'problem'; slug: string }
   | { name: 'stats' }
+  | { name: 'sheets'; id?: string }
   | { name: 'lang' }
   | { name: 'github'; repo?: string }
   | { name: 'help' };

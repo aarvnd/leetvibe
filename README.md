@@ -77,6 +77,7 @@ submission is pushed in the background, and "Backfill old solutions" copies your
 | `/problems` | Browse all problems |
 | `/daily` | Open today's daily challenge |
 | `/search <text>` | Search problems (plain text at the prompt also searches) |
+| `/sheets` | Popular DSA sheets with your progress on each |
 | `/stats` | Streak, heatmap and solved count |
 | `/lang` | Choose your default language |
 | `/editor <command>` | Set your editor, e.g. `/editor vim` (`/editor auto` to reset) |
@@ -112,6 +113,34 @@ already has (`LEETCODE_SESSION` and `csrftoken`).
 - If macOS asks about the browser's "Safe Storage" item, click **Allow**, not **Always Allow**. "Always
   Allow" would let other programs on your Mac read that browser's cookie key later.
 - It is only ever sent to `leetcode.com`. LeetVibe has no server and no analytics.
+
+## Sheets
+
+`/sheets` lists well-known problem lists and shows how much of each you have solved. Open one to see
+its problems grouped the way the author grouped them; `n` jumps to the next one you have not solved.
+
+| Sheet | By | On LeetCode |
+| --- | --- | --- |
+| Blind 75 | Yangshun Tay, grouped by NeetCode | 75 of 75 |
+| NeetCode 150 | NeetCode (Navdeep Singh) | 150 of 150 |
+| NeetCode All | NeetCode (Navdeep Singh) | 450 of 450 |
+| LeetCode 75 | LeetCode | 75 of 75 |
+| Top Interview 150 | LeetCode | 150 of 150 |
+| Top 100 Liked | LeetCode | 100 of 100 |
+| Striver SDE Sheet | Striver (Raj Vikramaditya), takeUforward | 123 of 191 |
+| Striver 79 (Last Moment) | Striver, takeUforward | 59 of 79 |
+| Striver A2Z DSA Sheet | Striver, takeUforward | 249 of 455 |
+| Arsh Goyal 280 | Arsh Goyal | 204 of 300 |
+| Fraz LeetCode Sheet | Mohammad Fraz (LeadCoding) | 280 of 284 |
+| Apna College 375 | Apna College (Shradha Khapra, Aman Dhattarwal) | 81 of 373 |
+| Love Babbar 450 | Love Babbar | 32 of 432 |
+
+The lists belong to their authors; LeetVibe only stores which LeetCode problems are on them. Many
+sheets also link problems on GeeksforGeeks or takeUforward: those are left out, which is why some
+counts are lower than the sheet's size. Every problem here was checked against LeetCode's problem
+list. Sources: NeetCode's public repo, LeetCode's study plans, takeuforward.org (via
+Dannavv/Striver-Resources-Scraper), and the open trackers abhiiishek07/180DSA,
+Shivanshu-GITH/placement-tracker and orkait-abhay/dsa-sheets.
 
 ## GitHub sync
 

@@ -6,6 +6,9 @@ import { buildGrid, currentStreak, dayKey, level, longestStreak } from '../src/l
 import { buildMessages, wrapText } from '../src/ai/prompts.js';
 import { pickModel, stripThinking } from '../src/ai/local.js';
 import { startDeviceLogin, waitForDeviceLogin } from '../src/sync/device.js';
+import { SHEET_PROBLEMS, SHEETS } from '../src/data/sheets.js';
+import { isProblemRef } from '../src/lib/text.js';
+import { sheetRows, sheetSlugs } from '../src/ui/Sheets.js';
 import { parseMouse } from '../src/ui/mouse.js';
 import { editorText, editReduce, highlight, selectedText, type EditorState } from '../src/lib/editor.js';
 import { renderProblem } from '../src/lib/render.js';
@@ -296,5 +299,33 @@ describe('github browser sign-in', () => {
     expect(waits).toEqual([5000, 5000, 10000]);
     expect(bodies[0]).toEqual({ client_id: 'client', scope: 'repo' });
     expect(bodies[1]!.device_code).toBe('dev');
+  });
+});
+
+describe('sheets', () => {
+  it('every sheet has sane data and every problem is known', () => {
+    expect(SHEETS.length).toBeGreaterThan(10);
+    expect(new Set(SHEETS.map((sheet) => sheet.id)).size).toBe(SHEETS.length);
+    for (const sheet of SHEETS) {
+      const slugs = sheetSlugs(sheet);
+      expect(slugs.length).toBeGreaterThan(20);
+      expect(new Set(slugs).size).toBe(slugs.length);
+      expect(sheet.total).toBeGreaterThanOrEqual(slugs.length);
+      for (const slug of slugs) {
+        const problem = SHEET_PROBLEMS[slug];
+        expect(problem, slug).toBeDefined();
+        expect(isProblemRef(problem![0], slug)).toBe(true);
+      }
+    }
+    expect(sheetSlugs(SHEETS.find((sheet) => sheet.id === 'blind-75')!)).toHaveLength(75);
+    expect(sheetSlugs(SHEETS.find((sheet) => sheet.id === 'neetcode-150')!)).toContain('two-sum');
+  });
+
+  it('counts solved problems per section', () => {
+    const sheet = SHEETS[0]!;
+    const first = sheet.sections[0]!;
+    const rows = sheetRows(sheet, new Set([first.slugs[0]!]));
+    expect(rows[0]).toEqual({ kind: 'section', name: first.name, done: 1, count: first.slugs.length });
+    expect(rows[1]).toEqual({ kind: 'problem', slug: first.slugs[0] });
   });
 });

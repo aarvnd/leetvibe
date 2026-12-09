@@ -14,6 +14,7 @@ export const COMMANDS: Command[] = [
   { name: 'problems', description: 'Browse all problems' },
   { name: 'daily', description: "Open today's daily challenge" },
   { name: 'search', description: 'Search problems, e.g. /search two sum', takesArgs: true },
+  { name: 'sheets', description: 'DSA sheets: Striver, NeetCode, Blind 75 and more' },
   { name: 'stats', description: 'Your streak, heatmap and solved count' },
   { name: 'lang', description: 'Choose your default language' },
   { name: 'editor', description: 'Set your editor, e.g. /editor vim', takesArgs: true },
