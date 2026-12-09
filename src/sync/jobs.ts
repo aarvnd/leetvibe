@@ -3,6 +3,7 @@ import type { Client } from '../api/client.js';
 import type { ProblemSummary } from '../api/queries.js';
 import type { GitHubConfig } from '../lib/config.js';
 import { createReliever } from '../lib/network.js';
+import { clean } from '../lib/text.js';
 import { runBackfill, type BackfillResult } from './backfill.js';
 import { openBackend, syncItem, type Backend } from './index.js';
 import type { SyncItem } from './layout.js';
@@ -17,7 +18,7 @@ export interface JobsState {
   backfillResult: BackfillResult | null;
 }
 
-const message = (error: unknown) => (error instanceof Error ? error.message : String(error));
+const message = (error: unknown) => clean(error instanceof Error ? error.message : String(error));
 
 /** One operation at a time: two commits built on the same tip would lose one of them. */
 function serialized(backend: Backend): Backend {
@@ -125,14 +126,13 @@ export function createJobs(
       client: Client,
       config: GitHubConfig,
       todo: ProblemSummary[],
-      network: { warp?: boolean } = {},
     ): void {
       if (state.backfill) return;
       set({
         backfill: { total: todo.length, done: 0, current: '', stopping: false, note: '' },
         backfillResult: null,
       });
-      const relieve = reliever(network);
+      const relieve = reliever();
       const isCancelled = () => state.backfill?.stopping ?? true;
       const note = (text: string) => state.backfill && set({ backfill: { ...state.backfill, note: text } });
       track(

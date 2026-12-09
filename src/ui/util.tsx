@@ -1,5 +1,6 @@
 import { Text, useInput, useStdout } from 'ink';
 import { useEffect, useState } from 'react';
+import { clean } from '../lib/text.js';
 import { C } from './kit.js';
 import { MOUSE_INPUT } from './mouse.js';
 
@@ -10,7 +11,7 @@ export const useKeys: typeof useInput = (handler, options) =>
   }, options);
 
 export function errorMessage(error: unknown): string {
-  return error instanceof Error ? error.message : String(error);
+  return clean(error instanceof Error ? error.message : String(error));
 }
 
 export { difficultyColor } from './kit.js';

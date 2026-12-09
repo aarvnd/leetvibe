@@ -26,9 +26,17 @@ async function post(url: string, body: Record<string, string>): Promise<Record<s
     method: 'POST',
     headers: { accept: 'application/json', 'content-type': 'application/json', 'user-agent': 'leetvibe' },
     body: JSON.stringify(body),
+    signal: AbortSignal.timeout(20_000),
+    redirect: 'error',
   });
   if (!response.ok) throw new Error(`GitHub sign-in failed (HTTP ${response.status}).`);
   return (await response.json()) as Record<string, unknown>;
+}
+
+const DEVICE_PAGE = 'https://github.com/login/device';
+
+function safeUrl(value: unknown): string {
+  return typeof value === 'string' && /^https:\/\/github\.com\/[\w\-./?=&%]*$/.test(value) ? value : DEVICE_PAGE;
 }
 
 export async function startDeviceLogin(clientId: string): Promise<DeviceLogin> {
@@ -40,7 +48,8 @@ export async function startDeviceLogin(clientId: string): Promise<DeviceLogin> {
   return {
     deviceCode: data.device_code,
     userCode: data.user_code,
-    url: String(data.verification_uri ?? 'https://github.com/login/device'),
+    // Only ever open a github.com page, whatever the response says.
+    url: safeUrl(data.verification_uri),
     interval: Number(data.interval ?? 5),
     expiresAt: Date.now() + Number(data.expires_in ?? 900) * 1000,
   };
@@ -79,6 +88,7 @@ export async function waitForDeviceLogin(
 
 /** Opens a page in the default browser; returns false when that is not possible. */
 export function openBrowser(url: string): boolean {
+  if (!url.startsWith('https://github.com/')) return false;
   const [command, args] =
     process.platform === 'darwin'
       ? ['open', [url]]

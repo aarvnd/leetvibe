@@ -18,6 +18,8 @@ export interface AiConfig {
   /** Base URL of a local OpenAI-compatible server, e.g. http://localhost:11434/v1 */
   baseUrl: string;
   model: string;
+  /** Must be true before a baseUrl on another machine is used: your code would leave this computer */
+  allowRemote?: boolean;
 }
 
 export interface Config {
@@ -31,8 +33,6 @@ export interface Config {
   mouse?: boolean;
   github?: GitHubConfig;
   ai?: AiConfig;
-  /** warp: false = never switch Cloudflare WARP on when LeetCode rate limits a backfill */
-  network?: { warp?: boolean };
 }
 
 export const configDir = path.join(
@@ -56,7 +56,13 @@ export function loadConfig(): Config {
   }
 }
 
+/** The config folder holds secrets (off macOS) and private repo clones: only the owner may enter. */
+export function ensureConfigDir(): void {
+  fs.mkdirSync(configDir, { recursive: true, mode: 0o700 });
+  if (process.platform !== 'win32') fs.chmodSync(configDir, 0o700);
+}
+
 export function saveConfig(config: Config): void {
-  fs.mkdirSync(configDir, { recursive: true });
+  ensureConfigDir();
   fs.writeFileSync(configFile, JSON.stringify(config, null, 2) + '\n');
 }

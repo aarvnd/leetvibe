@@ -2,6 +2,7 @@ import { Box, Spacer, Text } from 'ink';
 import { useEffect, useRef, useState } from 'react';
 import { planBackfill, type BackfillPlan } from '../sync/backfill.js';
 import { githubClientId, openBrowser, startDeviceLogin, waitForDeviceLogin } from '../sync/device.js';
+import { secretsPlace } from '../auth/store.js';
 import { connectWithGit, connectWithToken, disconnect } from '../sync/index.js';
 import { jobs, useSyncJobs } from '../sync/jobs.js';
 import { parseRepo } from '../sync/layout.js';
@@ -108,7 +109,7 @@ export function GitHub({ repo: initialRepo }: { repo?: string }) {
       const found = await connectWithToken(pendingRepo || github?.repo || '', token);
       jobs.reset();
       setConfig({ ...config, github: found });
-      setMessage({ text: `Connected ${found.repo} (access saved in your keychain).` });
+      setMessage({ text: `Connected ${found.repo} (access saved in ${secretsPlace()}).` });
       setStep('menu');
     } catch (error) {
       fail(error);
@@ -154,7 +155,7 @@ export function GitHub({ repo: initialRepo }: { repo?: string }) {
   /** Starts it in the background (sync/jobs.ts) and returns to the menu straight away. */
   const backfill = () => {
     if (!github || !plan || plan.todo.length === 0) return setStep('menu');
-    jobs.startBackfill(client, github, plan.todo, config.network);
+    jobs.startBackfill(client, github, plan.todo);
     setMessage({ text: 'Backfill is running in the background. You can leave this screen.' });
     setStep('menu');
   };
@@ -211,11 +212,11 @@ export function GitHub({ repo: initialRepo }: { repo?: string }) {
         setPendingRepo(github.repo);
         return setStep('method');
       case 4: {
-        disconnect();
+        disconnect(github);
         jobs.reset();
         const { github: _removed, ...rest } = config;
         setConfig(rest);
-        return setMessage({ text: 'Disconnected. Nothing was deleted on GitHub.' });
+        return setMessage({ text: 'Disconnected: token and local copy removed. To revoke the access itself: github.com/settings/applications' });
       }
       default:
         return back();
@@ -269,12 +270,12 @@ export function GitHub({ repo: initialRepo }: { repo?: string }) {
         {step === 'method' ? (
           <Menu
             items={[
-              { label: 'Sign in with GitHub in the browser', hint: 'type a short code on github.com' },
-              { label: 'Paste a token', hint: 'access to one repo only' },
+              { label: 'Paste a token', hint: 'safest: access to this one repo only' },
+              { label: 'Sign in with GitHub in the browser', hint: 'easier, but grants access to ALL your repos' },
               { label: 'Cancel' },
             ]}
             onSelect={(index) =>
-              index === 0 ? void signInWithBrowser() : index === 1 ? setStep('token') : setStep('menu')
+              index === 0 ? setStep('token') : index === 1 ? void signInWithBrowser() : setStep('menu')
             }
             onCancel={() => setStep('menu')}
           />
@@ -295,7 +296,7 @@ export function GitHub({ repo: initialRepo }: { repo?: string }) {
           <Field
             label="Token"
             secret
-            hint="Create a fine-grained token at github.com/settings/tokens with access to only this repo and Contents: Read and write. It is stored in your system keychain."
+            hint="Create a fine-grained token at github.com/settings/tokens with access to only this repo and Contents: Read and write. It is stored in your keychain on macOS, in a private file elsewhere."
             onSubmit={(value) => void useToken(value)}
             onCancel={() => setStep('menu')}
           />

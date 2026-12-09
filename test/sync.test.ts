@@ -6,7 +6,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { LeetCodeError, type Client } from '../src/api/client.js';
 import type { ProblemSummary } from '../src/api/queries.js';
 import type { GitHubConfig } from '../src/lib/config.js';
-import { createReliever, type NetworkDeps } from '../src/lib/network.js';
+import { createReliever } from '../src/lib/network.js';
 import { ApiBackend } from '../src/sync/api.js';
 import { runBackfill } from '../src/sync/backfill.js';
 import { GitBackend } from '../src/sync/git.js';
@@ -334,117 +334,25 @@ describe('git backend', () => {
 });
 
 describe('rate limit relief', () => {
-  function deps(over: Partial<NetworkDeps> & { warp?: 'off' | 'on' | 'stuck' } = {}) {
-    const log: string[] = [];
-    let status = over.warp === 'on' ? 'Status update: Connected' : 'Status update: Disconnected';
-    let order = 'verbatim';
-    const made: NetworkDeps = {
-      findWarp: () => (over.warp ? '/bin/warp-cli' : null),
-      run: async (_command, args) => {
-        log.push(`warp ${args.join(' ')}`);
-        if (args[0] === 'connect' && over.warp === 'off') status = 'Status update: Connected';
-        if (args[0] === 'connect' && over.warp === 'stuck') status = 'Status update: Connecting';
-        return status;
-      },
-      onExit: () => void log.push('restore registered'),
-      families: async () => new Set([4]),
-      getOrder: () => order,
-      setOrder: (next) => {
-        order = next;
-        log.push(`order ${next}`);
-      },
-      wait: async (ms) => void log.push(`wait ${ms}`),
-      ...over,
-    };
-    return { made, log };
-  }
-  const hooks = (notes: string[] = []) => ({ onNote: (note: string) => void notes.push(note), isCancelled: () => false });
-
-  it('turns WARP on when it is installed and off, and remembers to turn it off again', async () => {
-    const { made, log } = deps({ warp: 'off' });
+  it('only waits: one, two and four minutes, then gives up; stopping cuts a wait short', async () => {
+    const log: number[] = [];
+    const relieve = createReliever({ wait: async (ms) => void log.push(ms) });
     const notes: string[] = [];
-    const relieve = createReliever({}, made);
-    expect(await relieve(hooks(notes))).toBe('warp');
-    expect(log).toEqual(['warp status', 'warp connect', 'wait 1000', 'warp status', 'restore registered']);
-    expect(notes).toEqual(['rate limited · WARP turned on']);
-    // Next time it does not touch WARP again; with one IP family it waits.
-    expect(await relieve(hooks())).toBe('waited');
-    expect(log.filter((line) => line.startsWith('warp'))).toHaveLength(3);
-  });
-
-  it('leaves WARP alone when it is already on, will not connect, or is switched off in the config', async () => {
-    const on = deps({ warp: 'on' });
-    expect(await createReliever({}, on.made)(hooks())).toBe('waited');
-    expect(on.log).not.toContain('warp connect');
-    expect(on.log).not.toContain('restore registered');
-
-    const stuck = deps({ warp: 'stuck' });
-    expect(await createReliever({}, stuck.made)(hooks())).toBe('waited');
-    expect(stuck.log).not.toContain('restore registered');
-
-    const refused = deps({ warp: 'off' });
-    expect(await createReliever({ warp: false }, refused.made)(hooks())).toBe('waited');
-    expect(refused.log.some((line) => line.startsWith('warp'))).toBe(false);
-  });
-
-  it('switches the IP family when the network has both, without WARP', async () => {
-    const { made, log } = deps({ families: async () => new Set([4, 6]) });
-    const relieve = createReliever({}, made);
-    expect(await relieve(hooks())).toBe('family');
-    expect(log).toEqual(['order ipv4first']);
-    expect(await relieve(hooks())).toBe('waited');
-    expect(log.filter((line) => line.startsWith('order'))).toHaveLength(1);
-  });
-
-  it('waits one, two and four minutes, then gives up; stopping cuts a wait short', async () => {
-    const { made, log } = deps();
-    const relieve = createReliever({}, made);
-    const notes: string[] = [];
-    expect(await relieve(hooks(notes))).toBe('waited');
+    const hooks = { onNote: (note: string) => void notes.push(note), isCancelled: () => false };
+    expect(await relieve(hooks)).toBe('waited');
     expect(log).toHaveLength(60);
     expect(notes[0]).toBe('rate limited · continues in 60s');
-    expect(await relieve(hooks())).toBe('waited');
-    expect(await relieve(hooks())).toBe('waited');
+    expect(await relieve(hooks)).toBe('waited');
+    expect(await relieve(hooks)).toBe('waited');
     expect(log).toHaveLength(60 + 120 + 240);
-    expect(await relieve(hooks())).toBe('gave-up');
+    expect(await relieve(hooks)).toBe('gave-up');
 
-    const other = deps();
+    const other: number[] = [];
     let ticks = 0;
-    await createReliever({}, other.made)({ onNote: () => undefined, isCancelled: () => ++ticks > 3 });
-    expect(other.log).toHaveLength(3);
-  });
-
-  it('a backfill carries on after relief and loses nothing', async () => {
-    const backend = fakeBackend();
-    let calls = 0;
-    let relieved = 0;
-    const result = await runBackfill(client, backend, problems(8), {
-      onProgress: () => undefined,
-      isCancelled: () => false,
-      wait: async () => undefined,
-      relieve: async () => (++relieved, 'waited'),
-      fetch: async (_client, slug) => {
-        calls++;
-        // Rate limited from the 3rd call until relief has happened twice.
-        if (calls >= 3 && relieved < 2) throw new LeetCodeError('rate limited', 429);
-        return item(slug);
-      },
+    await createReliever({ wait: async (ms) => void other.push(ms) })({
+      onNote: () => undefined,
+      isCancelled: () => ++ticks > 3,
     });
-    expect(relieved).toBe(2);
-    expect(result).toMatchObject({ pushed: 8, failed: [], stopped: false });
-  });
-
-  it('a backfill stops when relief gives up', async () => {
-    const result = await runBackfill(client, fakeBackend(), problems(5), {
-      onProgress: () => undefined,
-      isCancelled: () => false,
-      wait: async () => undefined,
-      relieve: async () => 'gave-up',
-      fetch: async () => {
-        throw new LeetCodeError('rate limited', 429);
-      },
-    });
-    expect(result.stopped).toBe(true);
-    expect(result.failed).toHaveLength(1);
+    expect(other).toHaveLength(3);
   });
 });

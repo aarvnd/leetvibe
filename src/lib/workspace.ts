@@ -4,6 +4,7 @@ import path from 'node:path';
 import type { Problem } from '../api/queries.js';
 import type { Config } from './config.js';
 import { suspendMouse } from './terminal.js';
+import { assertProblemRef, insideRoot } from './text.js';
 
 export const LANGUAGES: Array<{ slug: string; name: string; ext: string }> = [
   { slug: 'python3', name: 'Python3', ext: 'py' },
@@ -35,7 +36,8 @@ export function pickLanguage(problem: Problem, preferred: string): string {
 }
 
 export function problemDir(config: Config, problem: Pick<Problem, 'id' | 'slug'>): string {
-  return path.join(config.workspace, `${problem.id.padStart(4, '0')}-${problem.slug}`);
+  assertProblemRef(problem.id, problem.slug);
+  return insideRoot(config.workspace, `${problem.id.padStart(4, '0')}-${problem.slug}`);
 }
 
 /** Path of the solution file, created from LeetCode's starter code the first time. */

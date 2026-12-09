@@ -60,6 +60,9 @@ export async function withDbCopy<T>(
 ): Promise<T> {
   const { DatabaseSync } = await import('node:sqlite');
   const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'leetvibe-'));
+  // The copy holds cookies: make sure it goes away even if the app is closed mid-read.
+  const remove = () => fs.rmSync(tmpDir, { recursive: true, force: true });
+  process.once('exit', remove);
   const copy = path.join(tmpDir, 'db.sqlite');
   try {
     fs.copyFileSync(file, copy);
@@ -73,7 +76,8 @@ export async function withDbCopy<T>(
       db.close();
     }
   } finally {
-    fs.rmSync(tmpDir, { recursive: true, force: true });
+    remove();
+    process.removeListener('exit', remove);
   }
 }
 

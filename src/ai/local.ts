@@ -1,4 +1,5 @@
 import type { AiConfig } from '../lib/config.js';
+import { clean } from '../lib/text.js';
 
 export interface AiServer {
   /** Ollama, LM Studio ... */
@@ -26,7 +27,7 @@ async function listModels(baseUrl: string): Promise<string[]> {
     const res = await fetch(`${baseUrl}/models`, { signal: AbortSignal.timeout(1500) });
     if (!res.ok) return [];
     const body = (await res.json()) as { data?: Array<{ id?: string }> };
-    return (body.data ?? []).map((model) => model.id ?? '').filter(Boolean);
+    return (body.data ?? []).map((model) => clean(String(model.id ?? ''))).filter(Boolean);
   } catch {
     return [];
   }
@@ -38,11 +39,34 @@ export function pickModel(models: string[], preferred?: string): string {
   return models.find((model) => /cod(e|er)/i.test(model)) ?? models.find((model) => !/embed/i.test(model)) ?? models[0]!;
 }
 
+/** True when the URL points at this computer. */
+export function isLoopback(baseUrl: string): boolean {
+  try {
+    const host = new URL(baseUrl).hostname.replace(/^\[|\]$/g, '');
+    return host === 'localhost' || host === '::1' || /^127\.\d+\.\d+\.\d+$/.test(host);
+  } catch {
+    return false;
+  }
+}
+
+/** Where a server runs, for display. */
+export function serverPlace(baseUrl: string): string {
+  if (isLoopback(baseUrl)) return 'runs on this machine';
+  try {
+    return `REMOTE server: ${new URL(baseUrl).host}`;
+  } catch {
+    return 'REMOTE server';
+  }
+}
+
 /** Find a running local LLM server. Nothing is sent anywhere except this machine. */
 export async function detectAi(config?: AiConfig): Promise<AiServer | null> {
-  const candidates = config?.baseUrl
-    ? [{ name: 'Custom', baseUrl: config.baseUrl.replace(/\/$/, '') }, ...CANDIDATES]
-    : CANDIDATES;
+  // A server on another machine would receive the problem and your code, so it needs allowRemote.
+  const custom =
+    config?.baseUrl && (isLoopback(config.baseUrl) || config.allowRemote === true)
+      ? [{ name: 'Custom', baseUrl: config.baseUrl.replace(/\/$/, '') }]
+      : [];
+  const candidates = [...custom, ...CANDIDATES];
   const found = await Promise.all(
     candidates.map(async (candidate) => ({ ...candidate, models: await listModels(candidate.baseUrl) })),
   );
@@ -84,7 +108,7 @@ export async function* streamChat(
       try {
         const delta = (JSON.parse(data) as { choices?: Array<{ delta?: { content?: string } }> }).choices?.[0]
           ?.delta?.content;
-        if (delta) yield delta;
+        if (typeof delta === 'string' && delta) yield clean(delta);
       } catch {
         // partial or keep-alive line
       }

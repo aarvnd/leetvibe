@@ -7,6 +7,7 @@ import { C, Keys, TitleBar } from './kit.js';
 import { Menu } from './Menu.js';
 import { Screen } from './Screen.js';
 import { applyKey, Cursor, errorMessage, Spinner, useKeys } from './util.js';
+import { secretsPlace } from '../auth/store.js';
 
 type Step = 'menu' | 'detecting' | 'session' | 'csrf' | 'verifying';
 
@@ -28,7 +29,8 @@ function PasteField({
     }
     setValue(applyKey(value, input, key).replace(/\s/g, ''));
   });
-  const shown = value.length > 24 ? `${value.slice(0, 12)}…${value.slice(-8)}` : value;
+  // Never echo a cookie: someone may be looking at the screen or recording it.
+  const shown = value ? `${'•'.repeat(Math.min(value.length, 24))} ${value.length} characters` : '';
   return (
     <Text>
       {' '}
@@ -82,15 +84,15 @@ export function Login() {
       <Text> </Text>
       <Box paddingX={1}>
         <Text color={C.muted}>
-          LeetVibe uses the session of a browser where you are already signed in. It is stored in your
-          system keychain and only ever sent to leetcode.com.
+          LeetVibe uses the session of a browser where you are already signed in. It is stored in{' '}
+          {secretsPlace()} and only ever sent to leetcode.com.
         </Text>
       </Box>
       <Text> </Text>
       {step === 'menu' ? (
         <Menu
           items={[
-            { label: 'Find my browser session', hint: 'macOS may ask to allow keychain access' },
+            { label: 'Find my browser session', hint: 'if macOS asks, click Allow, not Always Allow' },
             { label: 'Paste cookies manually' },
             { label: 'Continue without signing in', hint: 'browse and read only' },
           ]}

@@ -1,4 +1,5 @@
 import type { Session } from '../auth/store.js';
+import { cleanDeep } from '../lib/text.js';
 
 export const BASE = 'https://leetcode.com';
 const USER_AGENT = 'Mozilla/5.0 (compatible; leetvibe/0.1)';
@@ -59,6 +60,8 @@ export class Client {
           headers: this.headers(referer, body !== undefined),
           body: body === undefined ? undefined : JSON.stringify(body),
           signal: AbortSignal.timeout(30_000),
+          // LeetCode's API does not redirect; following one could carry the CSRF token elsewhere.
+          redirect: 'error',
         });
       } catch (error) {
         throw new LeetCodeError(
@@ -72,7 +75,7 @@ export class Client {
       const text = await res.text();
       if (!res.ok) throw new LeetCodeError(describe(res.status), res.status);
       try {
-        return JSON.parse(text) as T;
+        return cleanDeep(JSON.parse(text)) as T;
       } catch {
         throw new LeetCodeError('LeetCode sent a response that is not JSON.', res.status);
       }

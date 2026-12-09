@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 import { render } from 'ink';
-import { clearSession } from './auth/store.js';
+import { clearSession, deleteSecret, GITHUB_TOKEN } from './auth/store.js';
 import { loadConfig } from './lib/config.js';
 import { enterApp } from './lib/terminal.js';
 import { VERSION } from './lib/version.js';
@@ -11,7 +11,7 @@ const HELP = `LeetVibe ${VERSION} - LeetCode in your terminal
 Usage
   leetvibe                 Open the app
   leetvibe <search words>  Open the app with a problem search
-  leetvibe logout          Remove the saved LeetCode session
+  leetvibe logout          Remove the saved LeetCode session and GitHub access
   leetvibe --version
   leetvibe --help
 
@@ -25,7 +25,8 @@ if (args.includes('--help') || args.includes('-h')) {
   console.log(VERSION);
 } else if (args[0] === 'logout') {
   clearSession();
-  console.log('Signed out. The saved session was removed.');
+  deleteSecret(GITHUB_TOKEN);
+  console.log('Signed out. The saved LeetCode session and GitHub access were removed from this computer.');
 } else if (!process.stdin.isTTY || !process.stdout.isTTY) {
   console.error('LeetVibe needs an interactive terminal.');
   process.exitCode = 1;

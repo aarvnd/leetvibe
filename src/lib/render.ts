@@ -1,4 +1,5 @@
 import { convert } from 'html-to-text';
+import { clean } from './text.js';
 
 /** Problem statement HTML -> plain text lines wrapped to `width`. */
 export function renderProblem(html: string, width: number): string[] {
@@ -15,7 +16,8 @@ export function renderProblem(html: string, width: number): string[] {
       { selector: 'ul', options: { itemPrefix: ' • ' } },
     ],
   });
-  return text
+  // html-to-text decodes entities such as &#27;, so control characters are removed after it.
+  return clean(text)
     .replace(/ /g, ' ')
     .replace(/[ \t]+$/gm, '')
     .replace(/\n{3,}/g, '\n\n')

@@ -45,8 +45,8 @@ export interface BackfillOptions {
   fetch?: (client: Client, slug: string) => Promise<SyncItem | null>;
   wait?: (ms: number) => Promise<void>;
   /**
-   * Called when LeetCode still rate limits one request at a time. It tries another route or
-   * waits (see lib/network.ts); 'gave-up' ends the backfill. Without it the backfill ends at once.
+   * Called when LeetCode still rate limits one request at a time. It waits
+   * (see lib/network.ts); 'gave-up' ends the backfill. Without it the backfill ends at once.
    */
   relieve?: () => Promise<string>;
 }
@@ -56,7 +56,7 @@ const text = (error: unknown) => (error instanceof Error ? error.message : Strin
 /**
  * Copy old accepted solutions into the repo. A few problems are read from LeetCode at once;
  * if LeetCode starts rate limiting, it drops to one at a time with a pause; if that is still
- * too fast it asks `relieve` for another route or a longer wait, and stops when that gives up. Safe to stop and run again: finished problems have a folder and are skipped.
+ * too fast it asks `relieve` for a longer wait, and stops when that gives up. Safe to stop and run again: finished problems have a folder and are skipped.
  */
 export async function runBackfill(
   client: Client,

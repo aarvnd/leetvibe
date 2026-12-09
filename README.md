@@ -67,7 +67,10 @@ already has (`LEETCODE_SESSION` and `csrftoken`).
 
 - On macOS it reads them from your browser's cookie store. For Chromium browsers the cookies are
   encrypted, so macOS asks you once to allow access to that browser's "Safe Storage" keychain item.
-- The session is stored in your system keychain (macOS) or in a file only you can read (elsewhere).
+- The session is stored in your keychain on macOS. On Linux and Windows it is stored as plain text in
+  a file only your user can read (`~/.config/leetvibe/`, folder mode 0700, file mode 0600).
+- If macOS asks about the browser's "Safe Storage" item, click **Allow**, not **Always Allow**. "Always
+  Allow" would let other programs on your Mac read that browser's cookie key later.
 - It is only ever sent to `leetcode.com`. LeetVibe has no server and no analytics.
 
 ## GitHub sync
@@ -75,10 +78,18 @@ already has (`LEETCODE_SESSION` and `csrftoken`).
 `/github owner/repo` connects a repo. LeetVibe first tries the git on your machine (SSH, SSH over
 port 443, then HTTPS). If that cannot push, you sign in to GitHub: either in the browser (LeetVibe
 shows a short code, you type it on github.com and approve), or by pasting a fine-grained token with
-Contents read and write on that one repo. The access is kept in your system keychain.
+Contents read and write on that one repo (the safer choice). The access is kept in your keychain on
+macOS, and in the private file described above elsewhere.
 
 Browser sign-in grants the `repo` scope, which covers all your repos. A pasted fine-grained token can
 be limited to one repo.
+
+If LeetCode rate limits a backfill, LeetVibe waits (1, 2, then 4 minutes) and then stops. It never
+switches network route to get around a limit. Run the backfill again later; finished problems are
+skipped. Statements of premium problems are not copied into the repo, only the title and link.
+
+`leetvibe logout` and Disconnect remove the saved access from this computer. To revoke the access on
+GitHub itself, open github.com/settings/applications.
 
 Each accepted solution becomes one commit: `<number>-<slug>/<slug>.<ext>` plus a `README.md` with the
 problem statement, and a message like `Time: 2 ms (98.50%) | Memory: 44 MB (60.10%) - LeetVibe`. A
@@ -95,7 +106,9 @@ before it continues. To keep it away from WARP, add `"network": { "warp": false 
 
 Press `a` in a problem. LeetVibe looks for a local OpenAI-compatible server on the default ports of
 Ollama (11434), LM Studio (1234), llama.cpp (8080) and Jan (1337). The problem, your code and the last
-result are sent to that local server only. Nothing goes to a cloud service.
+result are sent to that local server only. Nothing goes to a cloud service. A server on another
+machine is refused unless you set `"allowRemote": true` under `ai` in the config, and the pane then
+shows that host instead of "runs on this machine".
 
 ## Disclaimer
 

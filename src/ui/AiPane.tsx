@@ -1,5 +1,5 @@
 import { Box, Text } from 'ink';
-import type { AiServer } from '../ai/local.js';
+import { serverPlace, type AiServer } from '../ai/local.js';
 import { PRESETS, wrapText } from '../ai/prompts.js';
 import { C } from './kit.js';
 import { Cursor, Spinner } from './util.js';
@@ -74,7 +74,7 @@ export function AiPane({
   return (
     <Box flexDirection="column" height={height}>
       <Text color={C.faint} wrap="truncate-end">
-        {server.name} · {server.model} · runs on this machine
+        {server.name} · {server.model} · {serverPlace(server.baseUrl)}
       </Text>
       <Box flexDirection="column" height={room}>
         {shown.length === 0 ? (

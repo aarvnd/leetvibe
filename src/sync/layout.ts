@@ -1,4 +1,5 @@
 import type { Difficulty } from '../api/queries.js';
+import { assertProblemRef, escapeHtml } from '../lib/text.js';
 import { LANGUAGES } from '../lib/workspace.js';
 
 /** One accepted solution, ready to be written to the repo. */
@@ -41,6 +42,7 @@ export function extensionFor(lang: string): string {
  * tools numbered folders differently and a second folder for the same problem is worse.
  */
 export function folderFor(item: Pick<SyncItem, 'id' | 'slug'>, existing: string[]): string {
+  assertProblemRef(item.id, item.slug);
   const pattern = new RegExp(`^\\d+-${item.slug}$`);
   return existing.find((name) => pattern.test(name)) ?? `${item.id}-${item.slug}`;
 }
@@ -49,7 +51,7 @@ const BADGE = { Easy: 'brightgreen', Medium: 'orange', Hard: 'red' } as const;
 
 export function readme(item: SyncItem): string {
   const header =
-    `<h2><a href="https://leetcode.com/problems/${item.slug}">${item.title}</a></h2> ` +
+    `<h2><a href="https://leetcode.com/problems/${item.slug}">${escapeHtml(item.title)}</a></h2> ` +
     `<img src='https://img.shields.io/badge/Difficulty-${item.difficulty}-${BADGE[item.difficulty]}' ` +
     `alt='Difficulty: ${item.difficulty}' /><hr>`;
   return header + (item.content ?? '') + '\n';

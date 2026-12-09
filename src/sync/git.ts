@@ -2,7 +2,8 @@ import { execFile } from 'node:child_process';
 import fs from 'node:fs';
 import path from 'node:path';
 import { promisify } from 'node:util';
-import { configDir } from '../lib/config.js';
+import { configDir, ensureConfigDir } from '../lib/config.js';
+import { insideRoot } from '../lib/text.js';
 import type { RepoFile } from './layout.js';
 
 const execFileAsync = promisify(execFile);
@@ -26,6 +27,33 @@ function message(error: unknown): string {
   const stderr = (error as { stderr?: string }).stderr;
   const text = (stderr || (error instanceof Error ? error.message : String(error))).trim();
   return text.split('\n').slice(-3).join(' ');
+}
+
+/** Branch names come from the remote; one that starts with "-" would be read by git as an option. */
+export function assertBranch(branch: string): void {
+  if (!/^[A-Za-z0-9][A-Za-z0-9._/-]{0,200}$/.test(branch) || branch.includes('..') || branch.endsWith('/')) {
+    throw new Error('The repo has a branch name LeetVibe will not use.');
+  }
+}
+
+/**
+ * Path for writing a repo file. Refuses anything outside the clone, and refuses to go through a
+ * symlink: a link committed to the repo could otherwise make a push overwrite a file elsewhere.
+ */
+export function safeTarget(dir: string, relative: string): string {
+  const target = insideRoot(dir, relative);
+  let current = path.resolve(dir);
+  for (const part of path.relative(current, target).split(path.sep)) {
+    current = path.join(current, part);
+    let stat: fs.Stats;
+    try {
+      stat = fs.lstatSync(current);
+    } catch {
+      break; // does not exist yet, so nothing below it does either
+    }
+    if (stat.isSymbolicLink()) throw new Error(`Refusing to write through a link in the repo: ${relative}`);
+  }
+  return target;
 }
 
 export function repoDir(owner: string, repo: string): string {
@@ -57,14 +85,19 @@ export async function connectGit(
   for (const remote of remotes) {
     fs.rmSync(dir, { recursive: true, force: true });
     try {
-      await git(['clone', '--quiet', remote, dir], undefined, 180_000);
+      ensureConfigDir();
+      // core.symlinks=false: links in the repo are checked out as small text files, never as links.
+      await git(['clone', '--quiet', '-c', 'core.symlinks=false', '--end-of-options', remote, dir], undefined, 180_000);
       const branch = await git(['symbolic-ref', '--short', 'HEAD'], dir);
+      assertBranch(branch);
       const empty = await git(['rev-parse', '--verify', 'HEAD'], dir).then(
         () => false,
         () => true,
       );
       // A dry-run push authenticates for writing without changing anything.
-      if (!empty) await git(['push', '--dry-run', '--quiet', 'origin', `HEAD:${branch}`], dir, 30_000);
+      if (!empty) {
+        await git(['push', '--dry-run', '--quiet', '--end-of-options', 'origin', `HEAD:refs/heads/${branch}`], dir, 30_000);
+      }
       return { remote, branch };
     } catch {
       // try the next remote
@@ -82,7 +115,9 @@ export class GitBackend {
   constructor(
     private dir: string,
     private branch: string,
-  ) {}
+  ) {
+    assertBranch(branch);
+  }
 
   private async hasCommits(): Promise<boolean> {
     return git(['rev-parse', '--verify', 'HEAD'], this.dir).then(
@@ -98,7 +133,7 @@ export class GitBackend {
     }
     if (await this.hasCommits()) {
       try {
-        await git(['pull', '--rebase', '--quiet', 'origin', this.branch], this.dir);
+        await git(['pull', '--rebase', '--quiet', '--end-of-options', 'origin', `refs/heads/${this.branch}`], this.dir);
       } catch (error) {
         throw new Error(`git pull failed: ${message(error)}`);
       }
@@ -128,7 +163,7 @@ export class GitBackend {
       this.identified = true;
     }
     for (const file of files) {
-      const target = path.join(this.dir, file.path);
+      const target = safeTarget(this.dir, file.path);
       fs.mkdirSync(path.dirname(target), { recursive: true });
       fs.writeFileSync(target, file.content);
     }
@@ -144,13 +179,14 @@ export class GitBackend {
 
   async flush(): Promise<void> {
     if (!(await this.hasCommits())) return;
-    const push = () => git(['push', '--quiet', 'origin', `HEAD:${this.branch}`], this.dir);
+    const push = () =>
+      git(['push', '--quiet', '--end-of-options', 'origin', `HEAD:refs/heads/${this.branch}`], this.dir);
     try {
       await push();
     } catch {
       // Most likely the remote moved on (the repo is only pulled once per session): rebase and try once more.
       try {
-        await git(['pull', '--rebase', '--quiet', 'origin', this.branch], this.dir);
+        await git(['pull', '--rebase', '--quiet', '--end-of-options', 'origin', `refs/heads/${this.branch}`], this.dir);
         await push();
       } catch (error) {
         throw new Error(`git push failed: ${message(error)}`);

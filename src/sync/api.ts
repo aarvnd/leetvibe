@@ -1,3 +1,4 @@
+import { clean } from '../lib/text.js';
 import type { RepoFile } from './layout.js';
 
 export class GitHubError extends Error {
@@ -14,7 +15,7 @@ function describe(status: number, text: string): string {
   if (status === 401) return 'GitHub rejected the token. Paste a new one.';
   if (status === 403) return 'The token is not allowed to write to this repo (it needs Contents: read and write).';
   if (status === 404) return 'Repo not found, or the token cannot see it.';
-  return `GitHub returned an error (${status}): ${text.slice(0, 120)}`;
+  return `GitHub returned an error (${status}): ${clean(text).slice(0, 120)}`;
 }
 
 /**

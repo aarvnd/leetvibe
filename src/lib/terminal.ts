@@ -19,6 +19,11 @@ export function enterApp(withMouse: boolean): void {
   process.stdout.write(ALT_ON);
   if (withMouse) setMouse(true);
   process.on('exit', () => process.stdout.write(MOUSE_OFF + ALT_OFF));
+  // 'exit' handlers do not run when a signal ends the process (closing the window, kill),
+  // so turn signals into a normal exit: the terminal is restored and temporary files are removed.
+  for (const [signal, code] of [['SIGINT', 130], ['SIGTERM', 143], ['SIGHUP', 129]] as const) {
+    process.on(signal, () => process.exit(code));
+  }
 }
 
 /** Hand the terminal to another program (an editor), then take it back. */

@@ -1,7 +1,7 @@
 import { execFileSync } from 'node:child_process';
 import fs from 'node:fs';
 import path from 'node:path';
-import { configDir } from '../lib/config.js';
+import { configDir, ensureConfigDir } from '../lib/config.js';
 
 export interface Session {
   session: string;
@@ -11,6 +11,28 @@ export interface Session {
 const SERVICE = 'leetvibe';
 const isMac = process.platform === 'darwin';
 const fallbackFile = (account: string) => path.join(configDir, `${account}.secret`);
+
+/** Where secrets are kept on this system, for honest wording in the UI. */
+export function secretsPlace(): string {
+  return isMac ? 'your macOS keychain' : `a plain file only your user can read (${configDir})`;
+}
+
+/** Replace a file's content so that it is never readable by others, even for a moment. */
+function writePrivate(file: string, value: string): void {
+  ensureConfigDir();
+  const temp = `${file}.${process.pid}.${Date.now()}.tmp`;
+  // O_EXCL: never reuse something already there. O_NOFOLLOW: never write through a link.
+  const flags = fs.constants.O_WRONLY | fs.constants.O_CREAT | fs.constants.O_EXCL | (fs.constants.O_NOFOLLOW ?? 0);
+  const fd = fs.openSync(temp, flags, 0o600);
+  try {
+    if (process.platform !== 'win32') fs.fchmodSync(fd, 0o600);
+    fs.writeSync(fd, value);
+  } finally {
+    fs.closeSync(fd);
+  }
+  // rename replaces a link at `file` itself instead of following it
+  fs.renameSync(temp, file);
+}
 
 /** macOS: Keychain. Elsewhere: a 0600 file in the config folder. */
 export function getSecret(account: string): string | null {
@@ -39,8 +61,7 @@ export function setSecret(account: string, value: string): void {
     if (getSecret(account) !== value.trim()) throw new Error('Could not save to the keychain.');
     return;
   }
-  fs.mkdirSync(configDir, { recursive: true });
-  fs.writeFileSync(fallbackFile(account), value, { mode: 0o600 });
+  writePrivate(fallbackFile(account), value);
 }
 
 export function deleteSecret(account: string): void {

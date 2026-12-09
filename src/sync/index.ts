@@ -3,7 +3,8 @@ import { getProblem, latestAccepted, type Problem } from '../api/queries.js';
 import { deleteSecret, getSecret, GITHUB_TOKEN, setSecret } from '../auth/store.js';
 import type { GitHubConfig } from '../lib/config.js';
 import { ApiBackend } from './api.js';
-import { candidateRemotes, connectGit, GitBackend, repoDir } from './git.js';
+import fs from 'node:fs';
+import { assertBranch, candidateRemotes, connectGit, GitBackend, repoDir } from './git.js';
 import { commitMessage, filesFor, parseRepo, type RepoFile, type SyncItem } from './layout.js';
 
 export interface Backend {
@@ -37,12 +38,16 @@ export async function connectWithGit(input: string): Promise<GitHubConfig | null
 export async function connectWithToken(input: string, token: string): Promise<GitHubConfig> {
   const { owner, repo } = split(input);
   const { branch } = await new ApiBackend(token, owner, repo, 'main').verify();
+  assertBranch(branch);
   setSecret(GITHUB_TOKEN, token);
   return { repo: `${owner}/${repo}`, branch, mode: 'token', auto: true };
 }
 
-export function disconnect(): void {
+/** Forget the token and delete the local clone. The grant on GitHub itself stays until the user revokes it there. */
+export function disconnect(config?: GitHubConfig): void {
   deleteSecret(GITHUB_TOKEN);
+  const parsed = config ? parseRepo(config.repo) : null;
+  if (parsed) fs.rmSync(repoDir(parsed.owner, parsed.repo), { recursive: true, force: true });
 }
 
 /** Write one solution. `push: false` leaves pushing to a later flush() (used by backfill). */
@@ -58,7 +63,7 @@ export async function syncItem(
 }
 
 export function toItem(
-  problem: Pick<Problem, 'id' | 'slug' | 'title' | 'difficulty' | 'content'>,
+  problem: Pick<Problem, 'id' | 'slug' | 'title' | 'difficulty' | 'content'> & { paidOnly?: boolean },
   solution: Pick<SyncItem, 'lang' | 'code' | 'runtime' | 'memory' | 'runtimePercentile' | 'memoryPercentile'>,
 ): SyncItem {
   return {
@@ -66,7 +71,8 @@ export function toItem(
     slug: problem.slug,
     title: problem.title,
     difficulty: problem.difficulty,
-    content: problem.content,
+    // Premium statements are LeetCode's paid content: the README gets the title and link only.
+    content: problem.paidOnly ? null : problem.content,
     // Field by field: a submission from LeetCode has its own `id`, which must not replace the problem's.
     lang: solution.lang,
     code: solution.code,
