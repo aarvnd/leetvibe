@@ -1,5 +1,6 @@
 import { Box, Text } from 'ink';
-import { useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
+import { browserLogin, findLoginBrowser, LoginCancelled } from '../auth/browserLogin.js';
 import { detectSession, verifySession } from '../auth/detect.js';
 import type { Session } from '../auth/store.js';
 import { useApp } from './context.js';
@@ -9,7 +10,9 @@ import { Screen } from './Screen.js';
 import { applyKey, Cursor, errorMessage, Spinner, useKeys } from './util.js';
 import { secretsPlace } from '../auth/store.js';
 
-type Step = 'menu' | 'detecting' | 'session' | 'csrf' | 'verifying';
+type Step = 'menu' | 'detecting' | 'browser' | 'session' | 'csrf' | 'verifying';
+
+const isMac = process.platform === 'darwin';
 
 function PasteField({
   label,
@@ -45,8 +48,31 @@ function PasteField({
   );
 }
 
+/** Shown while the sign-in window is open: esc closes that window. */
+function BrowserWait({ name, onCancel }: { name: string; onCancel: () => void }) {
+  useKeys((_input, key) => {
+    if (key.escape) onCancel();
+  });
+  return (
+    <Box flexDirection="column">
+      <Spinner label={`Sign in to LeetCode in the ${name} window that just opened…`} />
+      <Text> </Text>
+      <Box paddingX={1}>
+        <Text color={C.muted}>
+          It is a fresh window, separate from your normal browser. It closes by itself when you are signed in.
+        </Text>
+      </Box>
+      <Text> </Text>
+      <Keys items={[['esc', 'cancel']]} />
+    </Box>
+  );
+}
+
 export function Login() {
   const { signIn, back } = useApp();
+  const loginBrowser = useMemo(findLoginBrowser, []);
+  const abort = useRef<AbortController | null>(null);
+  useEffect(() => () => abort.current?.abort(), []);
   const [step, setStep] = useState<Step>('menu');
   const [browser, setBrowser] = useState('');
   const [pasted, setPasted] = useState('');
@@ -58,9 +84,28 @@ export function Login() {
     try {
       const found = await detectSession(setBrowser);
       if (found) return signIn(found.session, found.user);
-      setError('No signed-in LeetCode session was found in your browsers. Sign in at leetcode.com first, or paste the cookies.');
+      setError(
+        isMac
+          ? 'No signed-in LeetCode session was found in your browsers. Sign in at leetcode.com first, or use another way below.'
+          : 'No signed-in LeetCode session was found in Firefox. Use the browser window sign-in, or paste the cookies.',
+      );
     } catch (cause) {
       setError(errorMessage(cause));
+    }
+    setStep('menu');
+  };
+
+  const viaBrowser = async () => {
+    if (!loginBrowser) return;
+    setError('');
+    setStep('browser');
+    const controller = new AbortController();
+    abort.current = controller;
+    try {
+      const found = await browserLogin({ browser: loginBrowser, verify: verifySession, signal: controller.signal });
+      return signIn(found.session, found.user);
+    } catch (cause) {
+      if (!(cause instanceof LoginCancelled)) setError(errorMessage(cause));
     }
     setStep('menu');
   };
@@ -78,36 +123,48 @@ export function Login() {
     setStep('menu');
   };
 
+  const paste = () => {
+    setError('');
+    setStep('session');
+  };
+  const windowSignIn = loginBrowser
+    ? [{ label: `Sign in in a ${loginBrowser.name} window`, hint: 'opens a fresh window, nothing to copy', run: () => void viaBrowser() }]
+    : [];
+  const findSession = {
+    label: isMac ? 'Find my browser session' : 'Find my Firefox session',
+    hint: isMac ? 'if macOS asks, click Allow, not Always Allow' : 'if you are signed in to LeetCode in Firefox',
+    run: () => void detect(),
+  };
+  // macOS can read the session of the browser you already use, so that comes first there.
+  const actions: Array<{ label: string; hint?: string; run: () => void }> = [
+    ...(isMac ? [findSession, ...windowSignIn] : [...windowSignIn, findSession]),
+    { label: 'Paste cookies manually', run: paste },
+    { label: 'Continue without signing in', hint: 'browse and read only', run: back },
+  ];
+
   return (
     <Screen>
       <TitleBar section="Sign in" />
       <Text> </Text>
       <Box paddingX={1}>
         <Text color={C.muted}>
-          LeetVibe uses the session of a browser where you are already signed in. It is stored in{' '}
-          {secretsPlace()} and only ever sent to leetcode.com.
+          Sign in with your LeetCode account. Your session is stored in {secretsPlace()} and only ever sent to
+          leetcode.com.
         </Text>
       </Box>
       <Text> </Text>
       {step === 'menu' ? (
         <Menu
-          items={[
-            { label: 'Find my browser session', hint: 'if macOS asks, click Allow, not Always Allow' },
-            { label: 'Paste cookies manually' },
-            { label: 'Continue without signing in', hint: 'browse and read only' },
-          ]}
-          onSelect={(index) => {
-            if (index === 0) void detect();
-            else if (index === 1) {
-              setError('');
-              setStep('session');
-            } else back();
-          }}
+          items={actions.map(({ label, hint }) => ({ label, hint }))}
+          onSelect={(index) => actions[index]?.run()}
           onCancel={back}
         />
       ) : null}
       {step === 'detecting' ? (
         <Spinner label={browser ? `Checking ${browser}…` : 'Looking for browsers…'} />
+      ) : null}
+      {step === 'browser' && loginBrowser ? (
+        <BrowserWait name={loginBrowser.name} onCancel={() => abort.current?.abort()} />
       ) : null}
       {step === 'session' || step === 'csrf' ? (
         <Box flexDirection="column">

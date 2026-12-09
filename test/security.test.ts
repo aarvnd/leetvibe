@@ -147,3 +147,39 @@ describe('auto update', () => {
     expect(decide({ latest: '0.1.0', current: '0.1.0', enabled: true, global: true })).toEqual({ kind: 'none' });
   });
 });
+
+describe('browser window sign-in', () => {
+  it('finds browsers in the usual places on each system', async () => {
+    const { browserCandidates } = await import('../src/auth/browserLogin.js');
+    const windows = browserCandidates('win32', { PROGRAMFILES: 'C:\\Program Files', LOCALAPPDATA: 'C:\\Users\\a\\AppData\\Local' }, 'C:\\Users\\a');
+    expect(windows.map((entry) => entry.name)).toEqual(['Chrome', 'Edge', 'Brave', 'Chromium']);
+    expect(windows[1]!.paths).toContain('C:\\Program Files\\Microsoft\\Edge\\Application\\msedge.exe');
+    expect(windows[0]!.paths).toContain('C:\\Users\\a\\AppData\\Local\\Google\\Chrome\\Application\\chrome.exe');
+    const mac = browserCandidates('darwin', {}, '/Users/a');
+    expect(mac[0]!.paths[0]).toBe('/Applications/Google Chrome.app/Contents/MacOS/Google Chrome');
+    const linux = browserCandidates('linux', { PATH: '/usr/bin:/snap/bin' }, '/home/a');
+    expect(linux[3]!.paths).toContain('/snap/bin/chromium');
+    expect(browserCandidates('linux', {}, '/home/a').every((entry) => entry.paths.length === 0)).toBe(true);
+  });
+
+  it('takes the session only from leetcode.com cookies, and only when both are there', async () => {
+    const { pickSession } = await import('../src/auth/browserLogin.js');
+    const both = [
+      { name: 'LEETCODE_SESSION', value: 'abc', domain: '.leetcode.com' },
+      { name: 'csrftoken', value: 'xyz', domain: 'leetcode.com' },
+    ];
+    expect(pickSession(both)).toEqual({ session: 'abc', csrf: 'xyz' });
+    expect(pickSession([both[1]!])).toBeNull();
+    expect(pickSession([{ ...both[0]!, value: '' }, both[1]!])).toBeNull();
+    // a look-alike site must never supply the session
+    expect(pickSession([{ ...both[0]!, domain: 'evil-leetcode.com' }, { ...both[1]!, domain: 'notleetcode.com' }])).toBeNull();
+  });
+
+  it('splits the debugging pipe into whole messages', async () => {
+    const { splitFrames } = await import('../src/auth/browserLogin.js');
+    const first = splitFrames(Buffer.from('{"id":1}\0{"id":2}\0{"id'));
+    expect(first.frames).toEqual(['{"id":1}', '{"id":2}']);
+    expect(first.rest.toString()).toBe('{"id');
+    expect(splitFrames(Buffer.concat([first.rest, Buffer.from('":3}\0')])).frames).toEqual(['{"id":3}']);
+  });
+});

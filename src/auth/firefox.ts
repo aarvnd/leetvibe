@@ -9,7 +9,9 @@ function profileDirs(): string[] {
   const roots =
     process.platform === 'darwin'
       ? [path.join(home, 'Library', 'Application Support', 'Firefox', 'Profiles')]
-      : [path.join(home, '.mozilla', 'firefox')];
+      : process.platform === 'win32'
+        ? [path.join(process.env['APPDATA'] ?? path.join(home, 'AppData', 'Roaming'), 'Mozilla', 'Firefox', 'Profiles')]
+        : [path.join(home, '.mozilla', 'firefox'), path.join(home, 'snap', 'firefox', 'common', '.mozilla', 'firefox')];
   const dirs: string[] = [];
   for (const root of roots) {
     try {

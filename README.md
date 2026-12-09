@@ -36,11 +36,14 @@ https://github.com/user-attachments/assets/68ec7708-adb0-4fc3-99ef-6569521ac2db
 ## Requirements
 
 - Node.js 22.13 or newer
-- macOS for automatic browser sign-in. On Linux and Windows, paste the cookies.
+- To sign in: Chrome, Edge, Brave or Chromium (any system), or Firefox. On macOS it can also reuse the
+  session of the browser you already use.
 
 ## Install
 
-1. Install [Node.js](https://nodejs.org) 22.13 or newer. Check with `node --version`.
+1. Install [Node.js](https://nodejs.org) 22.13 or newer (the "LTS" download). `npm` comes with it.
+   Check with `node --version`. If your terminal says `npm` is not recognized, Node.js is not
+   installed yet, or the terminal was opened before you installed it: close it and open a new one.
 2. Install LeetVibe:
 
    ```sh
@@ -146,8 +149,17 @@ Solutions are saved in `~/leetvibe/<number>-<slug>/`.
 
 ## How sign-in works
 
-LeetCode has no public API or login for tools, so LeetVibe reuses the two cookies your browser
-already has (`LEETCODE_SESSION` and `csrftoken`).
+LeetCode has no public API or login for tools, so LeetVibe uses the two cookies a signed-in browser
+has (`LEETCODE_SESSION` and `csrftoken`). There are three ways to give it them:
+
+- **A sign-in window (Windows, Linux, macOS).** LeetVibe opens Chrome, Edge, Brave or Chromium in a
+  fresh, empty profile on LeetCode's sign-in page. You sign in there as usual; LeetVibe reads the
+  session from that window, closes it and deletes the profile. It never touches your normal browser
+  profile, and it talks to the window over a private pipe, not a network port. Press `esc` to cancel.
+  If Google refuses to sign in inside that window, use your LeetCode password or GitHub instead, or
+  one of the other two ways.
+- **The browser you already use (macOS, and Firefox on any system).** See below.
+- **Paste the cookies.** In your browser: leetcode.com → DevTools (`F12`) → Application → Cookies.
 
 - On macOS it reads them from your browser's cookie store. For Chromium browsers the cookies are
   encrypted, so macOS asks you once to allow access to that browser's "Safe Storage" keychain item.
