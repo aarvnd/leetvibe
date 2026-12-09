@@ -5,6 +5,8 @@ submit with your LeetCode account, and see your streak, all without leaving the 
 
 > Status: early development. Not published to npm yet.
 
+![LeetVibe home screen](docs/screenshots/home.svg)
+
 ## Features
 
 - Sign in with the session of a browser you already use (Chrome, Brave, Arc, Dia, Edge, Chromium,
@@ -26,9 +28,47 @@ submit with your LeetCode account, and see your streak, all without leaving the 
 ## Run from source
 
 ```sh
+git clone https://github.com/aarvnd/leetvibe.git
+cd leetvibe
 npm install
 npm run dev
 ```
+
+## How to use it
+
+**1. Sign in.** The first start offers to find the LeetCode session of a browser where you are
+already signed in. You can also paste the two cookies, or skip signing in and only browse.
+
+**2. Find a problem.** Type words at the prompt to search, or `/problems` for the full list. In the
+list, `/` searches, `d` cycles difficulty, `s` cycles status, `enter` opens the problem.
+
+![Problem list](docs/screenshots/problems.svg)
+
+**3. Write your code.** The question stays on the left, your code is on the right. Press `e` (or click
+in the code) and type or paste. It is saved as you type. `esc` leaves the editor. Every button in the
+bottom bars can also be clicked.
+
+![Question and editor side by side](docs/screenshots/editor.svg)
+
+**4. Run, then submit.** `r` runs your code on LeetCode with the sample testcases (`ctrl+r` while
+editing). `s` submits and asks first. The verdict opens in the Result tab.
+
+![Run result](docs/screenshots/result.svg)
+
+**5. Stuck? Ask a local model.** `a` opens AI help. Press `1` for a hint, `2` for an explanation, `3`
+for a review, `4` to ask why the last run failed, or type your own question. This needs a model
+running on your machine (see [Local AI help](#local-ai-help)); the picture uses a demo model.
+
+![AI help](docs/screenshots/ai.svg)
+
+**6. Track your progress.** `/stats` shows your streak, solved counts and the yearly heatmap.
+
+![Stats](docs/screenshots/stats.svg)
+
+**7. Keep your solutions on GitHub.** `/github owner/repo` connects a repo. After that every accepted
+submission is pushed in the background, and "Backfill old solutions" copies your past ones.
+
+![GitHub sync](docs/screenshots/github.svg)
 
 ## Commands
 
