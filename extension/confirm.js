@@ -17,7 +17,12 @@ const cookie = (name) =>
 async function connect() {
   show('working');
   const [session, csrf] = await Promise.all([cookie('LEETCODE_SESSION'), cookie('csrftoken')]);
-  if (!session || !csrf) return show('signin');
+  if (!session || !csrf) {
+    // Says which of the two is missing, without showing any value: it tells a browser that hides
+    // the session from extensions apart from one that is simply signed out.
+    $('detail').textContent = `Session cookie: ${session ? 'found' : 'not available'} · csrftoken: ${csrf ? 'found' : 'not available'}`;
+    return show('signin');
+  }
   try {
     const response = await fetch(`http://127.0.0.1:${port}/session`, {
       method: 'POST',
@@ -32,7 +37,8 @@ async function connect() {
       return;
     }
     $('error').textContent = answer.error || 'LeetVibe did not accept the sign-in.';
-  } catch {
+  } catch (cause) {
+    console.warn('LeetVibe Connect:', cause);
     $('error').textContent = 'Could not reach LeetVibe. Is it still open in your terminal? Start the sign-in again there.';
   }
   show('failed');

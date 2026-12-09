@@ -32,7 +32,7 @@ export class ConnectCancelled extends Error {
 
 /** A browser extension's page, and nothing else, may hand over a session. */
 export function isExtensionOrigin(origin: unknown): boolean {
-  return typeof origin === 'string' && /^(chrome|moz)-extension:\/\/[a-z0-9-]{8,64}$/.test(origin);
+  return typeof origin === 'string' && /^(chrome|moz|safari-web)-extension:\/\/[A-Za-z0-9-]{8,64}$/.test(origin);
 }
 
 function sameToken(given: unknown, expected: string): boolean {

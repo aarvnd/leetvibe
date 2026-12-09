@@ -114,7 +114,10 @@ describe('sign-in and AI hosts', () => {
       asked.push(url);
       return { ok: true, json: async () => ({ data: url.includes('example') ? [{ id: 'm\x1b]0;x\x07' }] : [] }) };
     });
-    expect(await detectAi({ baseUrl: 'https://api.example.com/v1', model: '' })).toBeNull();
+    const none = async () => null;
+    expect(await detectAi({ baseUrl: 'https://api.example.com/v1', model: '' }, none)).toBeNull();
+    const mac = { name: 'Apple Intelligence', baseUrl: 'apple://on-device', model: 'on-device model', models: ['on-device model'] };
+    expect(await detectAi({ baseUrl: 'https://api.example.com/v1', model: '' }, async () => mac)).toEqual(mac);
     expect(asked.some((url) => url.includes('example'))).toBe(false);
     const allowed = await detectAi({ baseUrl: 'https://api.example.com/v1', model: '', allowRemote: true });
     expect(allowed?.models).toEqual(['m]0;x']);
@@ -205,6 +208,9 @@ describe('extension sign-in server', () => {
   it('refuses a web page, a wrong token and a wrong host', async () => {
     const { connect, controller, token, post } = await start();
     expect((await post({ origin: 'https://evil.example', 'x-leetvibe-token': token })).status).toBe(403);
+    const { isExtensionOrigin } = await import('../src/auth/connect.js');
+    expect(isExtensionOrigin('safari-web-extension://1A2B3C4D-AAAA-BBBB-CCCC-1234567890AB')).toBe(true);
+    expect(isExtensionOrigin('https://safari-web-extension.example')).toBe(false);
     expect((await post({ 'x-leetvibe-token': token })).status).toBe(403);
     expect((await post({ origin, 'x-leetvibe-token': 'a'.repeat(64) })).status).toBe(403);
     expect((await post({ origin, 'x-leetvibe-token': token }, { session: 'short', csrf })).status).toBe(400);

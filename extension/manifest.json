@@ -2,7 +2,7 @@
   "manifest_version": 3,
   "name": "LeetVibe Connect",
   "short_name": "LeetVibe",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "description": "Sign in to LeetVibe, the LeetCode terminal app, with the LeetCode account you already use in this browser.",
   "homepage_url": "https://leetvibe.github.io",
   "icons": { "16": "icons/16.png", "48": "icons/48.png", "128": "icons/128.png" },
