@@ -1,0 +1,90 @@
+import type { ChatMessage } from './local.js';
+
+export interface AiContext {
+  title: string;
+  /** Problem statement as plain text */
+  statement: string;
+  lang: string;
+  code: string;
+  /** Short description of the last run or submission, if any */
+  lastResult: string;
+}
+
+export const PRESETS: Array<{ key: string; label: string; question: string }> = [
+  {
+    key: '1',
+    label: 'hint',
+    question:
+      'Give me one small hint that moves me forward. Do not write code and do not reveal the full approach.',
+  },
+  {
+    key: '2',
+    label: 'explain',
+    question: 'Explain what this problem is asking in simple words, with one small example. No solution.',
+  },
+  {
+    key: '3',
+    label: 'review',
+    question:
+      'Review my current code: point out bugs and edge cases it misses, and give its time and space complexity. Do not rewrite it for me.',
+  },
+  {
+    key: '4',
+    label: 'why failed',
+    question: 'My last run or submission did not pass. Explain the most likely reason using the result below.',
+  },
+];
+
+const SYSTEM = `You are a patient coding-interview tutor inside a terminal app.
+Help the user learn: prefer hints and questions over finished solutions, and only give full code when they clearly ask for it.
+Be short and concrete. Write plain text for a terminal: no markdown tables, no headings, short paragraphs, code in plain indented lines.`;
+
+function clip(text: string, max: number): string {
+  return text.length > max ? text.slice(0, max) + '\n[cut]' : text;
+}
+
+/** Messages for the model: the tutor role, the problem and code as context, then the conversation. */
+export function buildMessages(context: AiContext, history: ChatMessage[], question: string): ChatMessage[] {
+  const background = [
+    `Problem: ${context.title}`,
+    clip(context.statement, 6000),
+    '',
+    `My current ${context.lang} code:`,
+    clip(context.code.trim() || '(nothing written yet)', 6000),
+    ...(context.lastResult ? ['', `Last result: ${clip(context.lastResult, 1500)}`] : []),
+  ].join('\n');
+  return [
+    { role: 'system', content: SYSTEM },
+    { role: 'user', content: background },
+    { role: 'assistant', content: 'Understood. What do you need help with?' },
+    ...history.slice(-8),
+    { role: 'user', content: question },
+  ];
+}
+
+/** Wrap text to a width, keeping existing line breaks and indentation. */
+export function wrapText(text: string, width: number): string[] {
+  const out: string[] = [];
+  for (const line of text.split('\n')) {
+    if (line.length <= width) {
+      out.push(line);
+      continue;
+    }
+    const indent = line.match(/^\s*/)?.[0] ?? '';
+    let current = '';
+    for (const word of line.trim().split(/\s+/)) {
+      if (current && indent.length + current.length + 1 + word.length > width) {
+        out.push(indent + current);
+        current = word;
+      } else {
+        current = current ? `${current} ${word}` : word;
+      }
+      while (indent.length + current.length > width) {
+        out.push(indent + current.slice(0, width - indent.length));
+        current = current.slice(width - indent.length);
+      }
+    }
+    if (current) out.push(indent + current);
+  }
+  return out;
+}

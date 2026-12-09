@@ -1,0 +1,108 @@
+# LeetVibe
+
+LeetCode in your terminal. Browse and search problems, write code in your own editor, run and
+submit with your LeetCode account, and see your streak, all without leaving the terminal.
+
+> Status: early development. Not published to npm yet.
+
+## Features
+
+- Sign in with the session of a browser you already use (Chrome, Brave, Arc, Dia, Edge, Chromium,
+  Firefox), or paste the cookies yourself
+- Problem list with search and difficulty / status filters
+- Problem statements rendered as readable text
+- Problem on one side, your code on the other: a built-in editor (type or paste), or your own editor
+- Local AI help (hints, explanations, code review) from a model running on your machine
+- GitHub sync: accepted solutions are committed to your repo, with a backfill for old ones
+- Run against sample or custom testcases, and submit, with the verdict shown in the terminal
+- Streak, yearly heatmap and solved counts
+- A prompt with `/` commands
+
+## Requirements
+
+- Node.js 22.13 or newer
+- macOS for automatic browser sign-in. On Linux and Windows, paste the cookies.
+
+## Run from source
+
+```sh
+npm install
+npm run dev
+```
+
+## Commands
+
+| Command | What it does |
+| --- | --- |
+| `/problems` | Browse all problems |
+| `/daily` | Open today's daily challenge |
+| `/search <text>` | Search problems (plain text at the prompt also searches) |
+| `/stats` | Streak, heatmap and solved count |
+| `/lang` | Choose your default language |
+| `/editor <command>` | Set your editor, e.g. `/editor vim` (`/editor auto` to reset) |
+| `/github [owner/repo]` | Connect a repo, toggle auto-push (`/github on`, `/github off`), backfill |
+| `/ai [model]` | Show the local model in use, or pick one |
+| `/login`, `/logout` | Sign in or out |
+| `/help` | Commands and keys |
+
+In a problem: `e` edit in the right pane (`esc` when done, `ctrl+r` runs while editing), `o` open your
+own editor, `r` run, `s` submit, `a` AI help, `t` edit testcases, `g` push to GitHub, `tab` switch
+Code / Result / AI, `esc` back.
+
+While editing: drag with the mouse or hold `shift` with the arrow keys to select, `ctrl+a` select all,
+`ctrl+x` delete the selection (or the current line), `ctrl+k` reset to the starter code, `ctrl+l`
+change language. Typing or pasting replaces the selection.
+
+The mouse works too: click any button in the bottom bar, click in the code to place the cursor, click
+a tab, scroll with the wheel. While the app uses the mouse, your terminal's own text selection needs a
+modifier key (`fn` in Apple Terminal, `option` in iTerm2). To turn mouse support off, set
+`"mouse": false` in `~/.config/leetvibe/config.json`.
+
+Solutions are saved in `~/leetvibe/<number>-<slug>/`.
+
+## How sign-in works
+
+LeetCode has no public API or login for tools, so LeetVibe reuses the two cookies your browser
+already has (`LEETCODE_SESSION` and `csrftoken`).
+
+- On macOS it reads them from your browser's cookie store. For Chromium browsers the cookies are
+  encrypted, so macOS asks you once to allow access to that browser's "Safe Storage" keychain item.
+- The session is stored in your system keychain (macOS) or in a file only you can read (elsewhere).
+- It is only ever sent to `leetcode.com`. LeetVibe has no server and no analytics.
+
+## GitHub sync
+
+`/github owner/repo` connects a repo. LeetVibe first tries the git on your machine (SSH, SSH over
+port 443, then HTTPS). If that cannot push, you sign in to GitHub: either in the browser (LeetVibe
+shows a short code, you type it on github.com and approve), or by pasting a fine-grained token with
+Contents read and write on that one repo. The access is kept in your system keychain.
+
+Browser sign-in grants the `repo` scope, which covers all your repos. A pasted fine-grained token can
+be limited to one repo.
+
+Each accepted solution becomes one commit: `<number>-<slug>/<slug>.<ext>` plus a `README.md` with the
+problem statement, and a message like `Time: 2 ms (98.50%) | Memory: 44 MB (60.10%) - LeetVibe`. A
+folder that already exists for the same problem is reused, so repos made with LeetSync keep working.
+
+Pushes and the backfill run in the background; the status line shows what they are doing. If
+LeetCode rate limits a backfill, LeetVibe first slows down. If that is not enough it turns on
+Cloudflare WARP when WARP is already installed and off (and turns it off again when the app closes),
+or switches between IPv4 and IPv6 when your network has both, and otherwise waits 1, 2 and 4 minutes
+before it continues. To keep it away from WARP, add `"network": { "warp": false }` to
+`~/.config/leetvibe/config.json`.
+
+## Local AI help
+
+Press `a` in a problem. LeetVibe looks for a local OpenAI-compatible server on the default ports of
+Ollama (11434), LM Studio (1234), llama.cpp (8080) and Jan (1337). The problem, your code and the last
+result are sent to that local server only. Nothing goes to a cloud service.
+
+## Disclaimer
+
+LeetVibe is an unofficial tool and is not affiliated with LeetCode. It talks to the same endpoints
+the website uses, which can change at any time. It only does what you trigger yourself, one action
+at a time. Do not use it to automate submissions or in contests.
+
+## License
+
+MIT
