@@ -1,6 +1,6 @@
 import { Box, Text } from 'ink';
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { browserLogin, findLoginBrowser, LoginCancelled } from '../auth/browserLogin.js';
+import { browserLogin, findLoginBrowsers, LoginCancelled, type LoginBrowser } from '../auth/browserLogin.js';
 import { detectSession, verifySession } from '../auth/detect.js';
 import type { Session } from '../auth/store.js';
 import { useApp } from './context.js';
@@ -78,7 +78,8 @@ function BrowserWait({ name, reading, onCancel }: { name: string; reading: boole
 
 export function Login() {
   const { signIn, back } = useApp();
-  const loginBrowser = useMemo(findLoginBrowser, []);
+  const loginBrowsers = useMemo(findLoginBrowsers, []);
+  const [loginBrowser, setLoginBrowser] = useState<LoginBrowser | null>(null);
   const abort = useRef<AbortController | null>(null);
   const [reading, setReading] = useState(false);
   useEffect(() => () => abort.current?.abort(), []);
@@ -104,8 +105,8 @@ export function Login() {
     setStep('menu');
   };
 
-  const viaBrowser = async () => {
-    if (!loginBrowser) return;
+  const viaBrowser = async (loginBrowser: LoginBrowser) => {
+    setLoginBrowser(loginBrowser);
     setError('');
     setReading(false);
     setStep('browser');
@@ -140,9 +141,12 @@ export function Login() {
     setError('');
     setStep('session');
   };
-  const windowSignIn = loginBrowser
-    ? [{ label: `Sign in in a ${loginBrowser.name} window`, hint: 'sign in there, then close it', run: () => void viaBrowser() }]
-    : [];
+  // One entry for every installed browser, so the person picks the one they like.
+  const windowSignIn = loginBrowsers.map((choice) => ({
+    label: `Sign in in a ${choice.name} window`,
+    hint: 'sign in there, then close it',
+    run: () => void viaBrowser(choice),
+  }));
   const findSession = {
     label: isMac ? 'Find my browser session' : 'Find my Firefox session',
     hint: isMac ? 'if macOS asks, click Allow, not Always Allow' : 'if you are signed in to LeetCode in Firefox',

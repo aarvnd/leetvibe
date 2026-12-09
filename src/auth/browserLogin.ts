@@ -56,6 +56,7 @@ export function browserCandidates(
       { name: 'Edge', paths: app('Microsoft Edge') },
       { name: 'Brave', paths: app('Brave Browser') },
       { name: 'Chromium', paths: app('Chromium') },
+      { name: 'Dia', paths: app('Dia') },
     ];
   }
   const dirs = (env['PATH'] ?? '').split(':').filter(Boolean);
@@ -68,18 +69,22 @@ export function browserCandidates(
   ];
 }
 
-/** The browser a sign-in window would use, or null when none is installed. */
-export function findLoginBrowser(): LoginBrowser | null {
+/** Every installed browser a sign-in window can use, so the person can pick one. */
+export function findLoginBrowsers(): LoginBrowser[] {
+  const found: LoginBrowser[] = [];
   for (const candidate of browserCandidates(process.platform, process.env, os.homedir())) {
     for (const file of candidate.paths) {
       try {
-        if (fs.statSync(file).isFile()) return { name: candidate.name, path: file };
+        if (fs.statSync(file).isFile()) {
+          found.push({ name: candidate.name, path: file });
+          break;
+        }
       } catch {
         // not installed here
       }
     }
   }
-  return null;
+  return found;
 }
 
 export interface BrowserCookie {

@@ -153,8 +153,8 @@ Solutions are saved in `~/leetvibe/<number>-<slug>/`.
 LeetCode has no public API or login for tools, so LeetVibe uses the two cookies a signed-in browser
 has (`LEETCODE_SESSION` and `csrftoken`). There are three ways to give it them:
 
-- **A sign-in window (Windows, Linux, macOS).** LeetVibe opens Chrome, Edge, Brave or Chromium in a
-  fresh, empty profile on LeetCode's sign-in page. It is a plain browser window, so every way of
+- **A sign-in window (Windows, Linux, macOS).** The menu lists every supported browser you have
+  installed (Chrome, Edge, Brave, Chromium, and Dia on macOS); pick one. LeetVibe opens it in a fresh, empty profile on LeetCode's sign-in page. It is a plain browser window, so every way of
   signing in works, Google and GitHub included. Sign in, then close that window: LeetVibe then opens
   that profile once more without a window, reads the two LeetCode cookies from it over a private pipe
   (not a network port), and deletes the profile. It never touches your normal browser profile. Press

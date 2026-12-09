@@ -157,6 +157,7 @@ describe('browser window sign-in', () => {
     expect(windows[0]!.paths).toContain('C:\\Users\\a\\AppData\\Local\\Google\\Chrome\\Application\\chrome.exe');
     const mac = browserCandidates('darwin', {}, '/Users/a');
     expect(mac[0]!.paths[0]).toBe('/Applications/Google Chrome.app/Contents/MacOS/Google Chrome');
+    expect(mac.map((entry) => entry.name)).toContain('Dia');
     const linux = browserCandidates('linux', { PATH: '/usr/bin:/snap/bin' }, '/home/a');
     expect(linux[3]!.paths).toContain('/snap/bin/chromium');
     expect(browserCandidates('linux', {}, '/home/a').every((entry) => entry.paths.length === 0)).toBe(true);
