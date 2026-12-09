@@ -183,3 +183,10 @@ describe('browser window sign-in', () => {
     expect(splitFrames(Buffer.concat([first.rest, Buffer.from('":3}\0')])).frames).toEqual(['{"id":3}']);
   });
 });
+
+describe('/update command', () => {
+  it('is in the command menu', async () => {
+    const { COMMANDS } = await import('../src/ui/Prompt.js');
+    expect(COMMANDS.some((command) => command.name === 'update')).toBe(true);
+  });
+});

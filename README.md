@@ -129,6 +129,7 @@ submission is pushed in the background, and "Backfill old solutions" copies your
 | `/editor <command>` | Set your editor, e.g. `/editor vim` (`/editor auto` to reset) |
 | `/github [owner/repo]` | Connect a repo, toggle auto-push (`/github on`, `/github off`), backfill |
 | `/ai [model]` | Show the local model in use, or pick one |
+| `/update` | Check for a new version now and install it |
 | `/login`, `/logout` | Sign in or out |
 | `/help` | Commands and keys |
 
@@ -240,6 +241,9 @@ When LeetVibe is installed with `npm install -g leetvibe`, it checks the npm reg
 day and installs a newer version in the background; the next start uses it. Only the package name is
 sent. To turn this off, set `"autoUpdate": false` in `~/.config/leetvibe/config.json`: you then only
 see a notice that a new version exists.
+
+To update right away, type `/update` inside LeetVibe: it asks npm for the latest version, installs it,
+and tells you to restart. From a shell, `npm install -g leetvibe@latest` does the same.
 
 ## Disclaimer
 

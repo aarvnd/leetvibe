@@ -49,7 +49,9 @@ export function StatusLine({ hint }: { hint?: string }) {
           <Text color={C.accent}>
             {update.kind === 'installing'
               ? `↑ updating to ${update.version} · restart to use it`
-              : `↑ ${update.version} available · npm i -g leetvibe`}
+              : update.kind === 'ready'
+                ? `↑ ${update.version} installed · restart to use it`
+                : `↑ ${update.version} available · type /update`}
           </Text>
         </>
       ) : null}

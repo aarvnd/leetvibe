@@ -18,6 +18,8 @@ const stateFile = path.join(configDir, 'update.json');
 export type UpdateState =
   | { kind: 'none' }
   | { kind: 'installing'; version: string }
+  /** Installed by /update: the next start uses it */
+  | { kind: 'ready'; version: string }
   /** A newer version exists but this copy cannot update itself (run from source, npx, auto-update off) */
   | { kind: 'available'; version: string };
 
@@ -50,8 +52,8 @@ export function decide(input: {
     : { kind: 'available', version: input.latest };
 }
 
-async function latestVersion(): Promise<string | null> {
-  try {
+async function latestVersion(fresh = false): Promise<string | null> {
+  if (!fresh) try {
     const cached = JSON.parse(fs.readFileSync(stateFile, 'utf8')) as { checkedAt?: number; latest?: string };
     if (typeof cached.checkedAt === 'number' && Date.now() - cached.checkedAt < DAY) {
       return parseVersion(cached.latest) ? cached.latest! : null;
@@ -112,6 +114,39 @@ export function useUpdate(): UpdateState {
     },
     () => state,
   );
+}
+
+export type UpdateResult =
+  | { kind: 'current' }
+  | { kind: 'offline' }
+  | { kind: 'busy'; version: string }
+  | { kind: 'updated'; version: string }
+  /** This copy cannot replace itself (run from source or npx) */
+  | { kind: 'manual'; version: string }
+  | { kind: 'failed'; version: string };
+
+function publish(next: UpdateState): void {
+  state = next;
+  for (const listener of listeners) listener();
+}
+
+/** The /update command: ask npm now, and install the newer version if there is one. */
+export async function updateNow(): Promise<UpdateResult> {
+  if (state.kind === 'installing') return { kind: 'busy', version: state.version };
+  if (state.kind === 'ready') return { kind: 'updated', version: state.version };
+  const latest = await latestVersion(true);
+  if (!latest) return { kind: 'offline' };
+  if (!isNewer(latest, VERSION)) return { kind: 'current' };
+  if (!(await installedGlobally())) {
+    publish({ kind: 'available', version: latest });
+    return { kind: 'manual', version: latest };
+  }
+  publish({ kind: 'installing', version: latest });
+  const ok = await new Promise<boolean>((resolve) => {
+    execFile(npm, ['install', '-g', `${PACKAGE}@${latest}`], { timeout: 180_000, shell }, (error) => resolve(!error));
+  });
+  publish(ok ? { kind: 'ready', version: latest } : { kind: 'available', version: latest });
+  return ok ? { kind: 'updated', version: latest } : { kind: 'failed', version: latest };
 }
 
 /** Call once at start. Never throws and never delays the app. */

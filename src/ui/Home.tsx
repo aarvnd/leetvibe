@@ -3,6 +3,7 @@ import { useEffect, useState } from 'react';
 import { detectAi } from '../ai/local.js';
 import { getDaily, getStats, type Daily, type Stats } from '../api/queries.js';
 import { currentStreak } from '../lib/heatmap.js';
+import { updateNow } from '../lib/update.js';
 import { jobs } from '../sync/jobs.js';
 import { VERSION } from '../lib/version.js';
 import { useApp } from './context.js';
@@ -87,6 +88,26 @@ export function Home() {
             `${server.name} · using ${server.model}` +
               (server.models.length > 1 ? ` · others: ${server.models.filter((m) => m !== server.model).join(', ')} (/ai <model> to switch)` : ''),
           );
+        });
+        return;
+      case 'update':
+        setNotice('Checking npm for a new version…');
+        void updateNow().then((result) => {
+          const manual = 'npm install -g leetvibe@latest';
+          switch (result.kind) {
+            case 'current':
+              return setNotice(`You are on the latest version (v${VERSION}).`);
+            case 'offline':
+              return setNotice('Could not reach npm. Check your connection and try /update again.');
+            case 'busy':
+              return setNotice(`Already installing v${result.version}. Restart LeetVibe when it is done.`);
+            case 'updated':
+              return setNotice(`Updated to v${result.version}. Quit and start LeetVibe again to use it.`);
+            case 'manual':
+              return setNotice(`v${result.version} is out, but this copy was not installed with npm -g. Run: ${manual}`);
+            case 'failed':
+              return setNotice(`Could not install v${result.version}. Run it yourself: ${manual}`);
+          }
         });
         return;
       case 'login':

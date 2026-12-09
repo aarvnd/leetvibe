@@ -20,6 +20,7 @@ export const COMMANDS: Command[] = [
   { name: 'editor', description: 'Set your editor, e.g. /editor vim', takesArgs: true },
   { name: 'github', description: 'Sync accepted solutions to a GitHub repo' },
   { name: 'ai', description: 'Local AI help: show or choose the model' },
+  { name: 'update', description: 'Check for a new version and install it' },
   { name: 'login', description: 'Sign in with your LeetCode account' },
   { name: 'logout', description: 'Sign out and forget the saved session' },
   { name: 'help', description: 'Show commands and keys' },
