@@ -4,6 +4,8 @@ LeetCode in your terminal. Browse and search problems, write code in your own ed
 submit with your LeetCode account, and see your streak, all without leaving the terminal.
 
 > Now on npm: `npm install -g leetvibe`, then run `leetvibe`. Free and open source (MIT).
+>
+> New here? The website walks you through every step with animated screens: **[leetvibe.github.io](https://leetvibe.github.io)**
 
 ![LeetVibe home screen](docs/screenshots/home.svg)
 
@@ -15,7 +17,7 @@ https://github.com/user-attachments/assets/b5fef570-f0f6-42bc-8df9-9740432ff31c
 
 https://github.com/user-attachments/assets/68ec7708-adb0-4fc3-99ef-6569521ac2db
 
-[Watch both in full quality](https://aarvnd.github.io/leetvibe/)
+[Watch both in full quality](https://leetvibe.github.io/#video)
 
 ## Features
 

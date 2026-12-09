@@ -2,45 +2,11 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
-<title>LeetVibe: LeetCode in your terminal</title>
-<meta name="description" content="Watch the 98-second LeetVibe launch video: install, sign in, solve, DSA sheets, local AI and GitHub sync.">
-<meta property="og:title" content="LeetVibe: LeetCode in your terminal">
-<meta property="og:image" content="https://aarvnd.github.io/leetvibe/launch-video.jpg">
-<style>
-  body { margin: 0; background: #0d1117; color: #e6edf3; font: 17px/1.5 -apple-system, "Segoe UI", Roboto, sans-serif; }
-  main { max-width: 1080px; margin: 0 auto; padding: 32px 20px 56px; }
-  h1 { font-size: 34px; margin: 0 0 6px; }
-  p { margin: 0 0 20px; color: #9da7b3; }
-  video { width: 100%; aspect-ratio: 16 / 9; background: #000; display: block; }
-  .row { display: flex; gap: 10px; margin: 16px 0 28px; flex-wrap: wrap; }
-  button { font: inherit; font-weight: 600; padding: 10px 18px; border: 2px solid #ffa116; background: transparent; color: #ffa116; cursor: pointer; }
-  button[aria-pressed="true"] { background: #ffa116; color: #0d1117; }
-  pre { background: #161b22; padding: 16px 18px; font: 16px/1.4 ui-monospace, Menlo, monospace; overflow-x: auto; margin: 0 0 20px; }
-  a { color: #ffa116; }
-</style>
+<title>LeetVibe has moved</title>
+<link rel="canonical" href="https://leetvibe.github.io/">
+<meta http-equiv="refresh" content="0; url=https://leetvibe.github.io/">
 </head>
 <body>
-<main>
-  <h1>LeetVibe</h1>
-  <p>LeetCode in your terminal. Free and open source.</p>
-  <video id="film" controls playsinline preload="metadata" poster="launch-video.jpg" src="video/leetvibe-launch-en.mp4"></video>
-  <div class="row">
-    <button type="button" data-src="video/leetvibe-launch-en.mp4" aria-pressed="true">English</button>
-    <button type="button" data-src="video/leetvibe-launch-hinglish.mp4" aria-pressed="false">Hinglish</button>
-  </div>
-  <pre>npm install -g leetvibe</pre>
-  <p><a href="https://github.com/aarvnd/leetvibe">Source and docs on GitHub</a> · <a href="https://www.npmjs.com/package/leetvibe">npm</a></p>
-</main>
-<script>
-  const film = document.getElementById('film');
-  const buttons = document.querySelectorAll('button[data-src]');
-  buttons.forEach((button) => button.addEventListener('click', () => {
-    const at = film.currentTime, playing = !film.paused;
-    buttons.forEach((other) => other.setAttribute('aria-pressed', String(other === button)));
-    film.src = button.dataset.src;
-    film.addEventListener('loadedmetadata', () => { film.currentTime = at; if (playing) film.play(); }, { once: true });
-  }));
-</script>
+<p>LeetVibe's website is now at <a href="https://leetvibe.github.io/">leetvibe.github.io</a>.</p>
 </body>
 </html>
