@@ -9,10 +9,10 @@ submit with your LeetCode account, and see your streak, all without leaving the 
 
 ## Watch the launch video
 
-[![Watch the LeetVibe launch video](docs/launch-video.jpg)](https://aarvnd.github.io/leetvibe/)
+https://github.com/user-attachments/assets/b5fef570-f0f6-42bc-8df9-9740432ff31c
 
-**[▶ Play it online](https://aarvnd.github.io/leetvibe/)** (98 seconds, English or Hinglish): install, sign in,
-solve, sheets, local AI, GitHub sync.
+98 seconds: install, sign in, solve, sheets, local AI, GitHub sync.
+[Watch in Hinglish, or in full quality](https://aarvnd.github.io/leetvibe/)
 
 ## Features
 
