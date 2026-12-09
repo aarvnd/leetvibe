@@ -1,0 +1,133 @@
+import { execFile, spawn } from 'node:child_process';
+import fs from 'node:fs';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { useSyncExternalStore } from 'react';
+import { configDir, ensureConfigDir } from './config.js';
+import { VERSION } from './version.js';
+
+/**
+ * Keeps a globally installed LeetVibe up to date: on start it asks the npm registry (at most once
+ * a day) for the latest version, installs it in the background, and the next start uses it.
+ * Only the package name is sent. Turn it off with "autoUpdate": false in the config.
+ */
+const PACKAGE = 'leetvibe';
+const DAY = 24 * 60 * 60 * 1000;
+const stateFile = path.join(configDir, 'update.json');
+
+export type UpdateState =
+  | { kind: 'none' }
+  | { kind: 'installing'; version: string }
+  /** A newer version exists but this copy cannot update itself (run from source, npx, auto-update off) */
+  | { kind: 'available'; version: string };
+
+/** Exactly x.y.z: the value is later passed to npm, so nothing else is accepted. */
+export function parseVersion(text: unknown): [number, number, number] | null {
+  const match = typeof text === 'string' ? text.match(/^(\d{1,5})\.(\d{1,5})\.(\d{1,5})$/) : null;
+  return match ? [Number(match[1]), Number(match[2]), Number(match[3])] : null;
+}
+
+export function isNewer(candidate: string, current: string): boolean {
+  const a = parseVersion(candidate);
+  const b = parseVersion(current);
+  if (!a || !b) return false;
+  for (let index = 0; index < 3; index++) {
+    if (a[index]! !== b[index]!) return a[index]! > b[index]!;
+  }
+  return false;
+}
+
+export function decide(input: {
+  latest: string | null;
+  current: string;
+  enabled: boolean;
+  /** Installed with `npm install -g`, so npm can replace it */
+  global: boolean;
+}): UpdateState {
+  if (!input.latest || !isNewer(input.latest, input.current)) return { kind: 'none' };
+  return input.enabled && input.global
+    ? { kind: 'installing', version: input.latest }
+    : { kind: 'available', version: input.latest };
+}
+
+async function latestVersion(): Promise<string | null> {
+  try {
+    const cached = JSON.parse(fs.readFileSync(stateFile, 'utf8')) as { checkedAt?: number; latest?: string };
+    if (typeof cached.checkedAt === 'number' && Date.now() - cached.checkedAt < DAY) {
+      return parseVersion(cached.latest) ? cached.latest! : null;
+    }
+  } catch {
+    // never checked
+  }
+  let latest: string | null = null;
+  try {
+    const response = await fetch(`https://registry.npmjs.org/${PACKAGE}/latest`, {
+      headers: { accept: 'application/json' },
+      signal: AbortSignal.timeout(5000),
+      redirect: 'error',
+    });
+    if (response.ok) {
+      const version = ((await response.json()) as { version?: unknown }).version;
+      if (parseVersion(version)) latest = version as string;
+    }
+  } catch {
+    return null; // offline: try again next start
+  }
+  try {
+    ensureConfigDir();
+    fs.writeFileSync(stateFile, JSON.stringify({ checkedAt: Date.now(), latest }));
+  } catch {
+    // not being able to remember the check is harmless
+  }
+  return latest;
+}
+
+const npm = process.platform === 'win32' ? 'npm.cmd' : 'npm';
+const shell = process.platform === 'win32';
+
+/** True when this copy lives in npm's global folder. */
+function installedGlobally(): Promise<boolean> {
+  return new Promise((resolve) => {
+    execFile(npm, ['root', '-g'], { timeout: 10_000, shell }, (error, stdout) => {
+      if (error) return resolve(false);
+      try {
+        const here = fs.realpathSync(fileURLToPath(import.meta.url));
+        const root = fs.realpathSync(path.join(stdout.trim(), PACKAGE));
+        resolve(here.startsWith(root + path.sep));
+      } catch {
+        resolve(false);
+      }
+    });
+  });
+}
+
+let state: UpdateState = { kind: 'none' };
+const listeners = new Set<() => void>();
+
+export function useUpdate(): UpdateState {
+  return useSyncExternalStore(
+    (listener) => {
+      listeners.add(listener);
+      return () => listeners.delete(listener);
+    },
+    () => state,
+  );
+}
+
+/** Call once at start. Never throws and never delays the app. */
+export async function startAutoUpdate(enabled: boolean): Promise<void> {
+  try {
+    const latest = await latestVersion();
+    if (!latest || !isNewer(latest, VERSION)) return;
+    state = decide({ latest, current: VERSION, enabled, global: enabled && (await installedGlobally()) });
+    if (state.kind === 'installing') {
+      // The exact version that was checked, not "latest": what is installed is what was announced.
+      spawn(npm, ['install', '-g', `${PACKAGE}@${state.version}`], { stdio: 'ignore', detached: true, shell })
+        .on('error', () => {})
+        .unref();
+    }
+    for (const listener of listeners) listener();
+  } catch {
+    // an update problem must never break the app
+  }
+}

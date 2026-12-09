@@ -31,6 +31,8 @@ export interface Config {
   workspace: string;
   /** Mouse clicks and wheel. Off = the terminal's own text selection works without a modifier key. */
   mouse?: boolean;
+  /** false = never install new versions automatically (a notice is still shown) */
+  autoUpdate?: boolean;
   github?: GitHubConfig;
   ai?: AiConfig;
 }

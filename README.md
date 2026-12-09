@@ -110,6 +110,13 @@ result are sent to that local server only. Nothing goes to a cloud service. A se
 machine is refused unless you set `"allowRemote": true` under `ai` in the config, and the pane then
 shows that host instead of "runs on this machine".
 
+## Updates
+
+When LeetVibe is installed with `npm install -g leetvibe`, it checks the npm registry at most once a
+day and installs a newer version in the background; the next start uses it. Only the package name is
+sent. To turn this off, set `"autoUpdate": false` in `~/.config/leetvibe/config.json`: you then only
+see a notice that a new version exists.
+
 ## Disclaimer
 
 LeetVibe is an unofficial tool and is not affiliated with LeetCode. It talks to the same endpoints

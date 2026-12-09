@@ -1,4 +1,5 @@
 import { Text } from 'ink';
+import { useUpdate } from '../lib/update.js';
 import { languageName, resolveEditor } from '../lib/workspace.js';
 import { useSyncJobs } from '../sync/jobs.js';
 import { useApp } from './context.js';
@@ -8,6 +9,7 @@ import { C } from './kit.js';
 export function StatusLine({ hint }: { hint?: string }) {
   const { user, config } = useApp();
   const sync = useSyncJobs();
+  const update = useUpdate();
   const editor = resolveEditor(config);
   const editorName = editor.command === 'open' ? (editor.args[1] ?? 'open') : editor.command;
   const sep = <Text color={C.faint}> │ </Text>;
@@ -39,6 +41,16 @@ export function StatusLine({ hint }: { hint?: string }) {
           ) : sync.last?.fresh ? (
             <Text color={sync.last.bad ? C.bad : C.ok}> · {sync.last.bad ? '✗ push failed (/github)' : '✓ pushed'}</Text>
           ) : null}
+        </>
+      ) : null}
+      {update.kind !== 'none' ? (
+        <>
+          {sep}
+          <Text color={C.accent}>
+            {update.kind === 'installing'
+              ? `↑ updating to ${update.version} · restart to use it`
+              : `↑ ${update.version} available · npm i -g leetvibe`}
+          </Text>
         </>
       ) : null}
       {hint ? (

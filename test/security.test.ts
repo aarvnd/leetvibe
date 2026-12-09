@@ -5,6 +5,7 @@ import { describe, expect, it, vi } from 'vitest';
 import { detectAi, isLoopback, serverPlace } from '../src/ai/local.js';
 import { renderProblem } from '../src/lib/render.js';
 import { assertProblemRef, clean, cleanDeep, insideRoot } from '../src/lib/text.js';
+import { decide, isNewer, parseVersion } from '../src/lib/update.js';
 import { problemDir } from '../src/lib/workspace.js';
 import { startDeviceLogin } from '../src/sync/device.js';
 import { assertBranch, GitBackend, safeTarget } from '../src/sync/git.js';
@@ -118,5 +119,31 @@ describe('sign-in and AI hosts', () => {
     const allowed = await detectAi({ baseUrl: 'https://api.example.com/v1', model: '', allowRemote: true });
     expect(allowed?.models).toEqual(['m]0;x']);
     vi.unstubAllGlobals();
+  });
+});
+
+describe('auto update', () => {
+  it('accepts only plain x.y.z versions', () => {
+    expect(parseVersion('1.2.3')).toEqual([1, 2, 3]);
+    for (const bad of ['1.2', '1.2.3-beta', '1.2.3 && rm -rf ~', 'latest', '', null, 5]) {
+      expect(parseVersion(bad)).toBeNull();
+    }
+  });
+
+  it('never goes backwards or sideways', () => {
+    expect(isNewer('0.2.0', '0.1.9')).toBe(true);
+    expect(isNewer('0.10.0', '0.9.0')).toBe(true);
+    expect(isNewer('0.1.0', '0.1.0')).toBe(false);
+    expect(isNewer('0.0.9', '0.1.0')).toBe(false);
+    expect(isNewer('9.9.9; evil', '0.1.0')).toBe(false);
+  });
+
+  it('installs only a global npm copy with auto-update on; otherwise it just tells', () => {
+    const base = { latest: '0.2.0', current: '0.1.0' };
+    expect(decide({ ...base, enabled: true, global: true })).toEqual({ kind: 'installing', version: '0.2.0' });
+    expect(decide({ ...base, enabled: false, global: true })).toEqual({ kind: 'available', version: '0.2.0' });
+    expect(decide({ ...base, enabled: true, global: false })).toEqual({ kind: 'available', version: '0.2.0' });
+    expect(decide({ latest: null, current: '0.1.0', enabled: true, global: true })).toEqual({ kind: 'none' });
+    expect(decide({ latest: '0.1.0', current: '0.1.0', enabled: true, global: true })).toEqual({ kind: 'none' });
   });
 });

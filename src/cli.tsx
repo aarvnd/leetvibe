@@ -3,6 +3,7 @@ import { render } from 'ink';
 import { clearSession, deleteSecret, GITHUB_TOKEN } from './auth/store.js';
 import { loadConfig } from './lib/config.js';
 import { enterApp } from './lib/terminal.js';
+import { startAutoUpdate } from './lib/update.js';
 import { VERSION } from './lib/version.js';
 import { App } from './ui/App.js';
 
@@ -31,6 +32,8 @@ if (args.includes('--help') || args.includes('-h')) {
   console.error('LeetVibe needs an interactive terminal.');
   process.exitCode = 1;
 } else {
-  enterApp(loadConfig().mouse !== false);
+  const config = loadConfig();
+  enterApp(config.mouse !== false);
+  void startAutoUpdate(config.autoUpdate !== false);
   render(<App initialSearch={args.join(' ') || undefined} />);
 }
