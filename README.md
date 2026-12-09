@@ -154,11 +154,11 @@ LeetCode has no public API or login for tools, so LeetVibe uses the two cookies 
 has (`LEETCODE_SESSION` and `csrftoken`). There are three ways to give it them:
 
 - **A sign-in window (Windows, Linux, macOS).** LeetVibe opens Chrome, Edge, Brave or Chromium in a
-  fresh, empty profile on LeetCode's sign-in page. You sign in there as usual; LeetVibe reads the
-  session from that window, closes it and deletes the profile. It never touches your normal browser
-  profile, and it talks to the window over a private pipe, not a network port. Press `esc` to cancel.
-  If Google refuses to sign in inside that window, use your LeetCode password or GitHub instead, or
-  one of the other two ways.
+  fresh, empty profile on LeetCode's sign-in page. It is a plain browser window, so every way of
+  signing in works, Google and GitHub included. Sign in, then close that window: LeetVibe then opens
+  that profile once more without a window, reads the two LeetCode cookies from it over a private pipe
+  (not a network port), and deletes the profile. It never touches your normal browser profile. Press
+  `esc` to cancel.
 - **The browser you already use (macOS, and Firefox on any system).** See below.
 - **Paste the cookies.** In your browser: leetcode.com → DevTools (`F12`) → Application → Cookies.
 

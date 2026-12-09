@@ -49,17 +49,25 @@ function PasteField({
 }
 
 /** Shown while the sign-in window is open: esc closes that window. */
-function BrowserWait({ name, onCancel }: { name: string; onCancel: () => void }) {
+function BrowserWait({ name, reading, onCancel }: { name: string; reading: boolean; onCancel: () => void }) {
   useKeys((_input, key) => {
     if (key.escape) onCancel();
   });
+  if (reading) return <Spinner label="Window closed. Checking with LeetCode…" />;
   return (
     <Box flexDirection="column">
-      <Spinner label={`Sign in to LeetCode in the ${name} window that just opened…`} />
+      <Spinner label={`Waiting for you in the ${name} window that just opened…`} />
       <Text> </Text>
-      <Box paddingX={1}>
+      <Box paddingX={1} flexDirection="column">
+        <Text>
+          <Text color={C.accent} bold>1 </Text>Sign in to LeetCode there, any way you like (Google and GitHub work).
+        </Text>
+        <Text>
+          <Text color={C.accent} bold>2 </Text>When you see your LeetCode home page, <Text bold>close that window</Text>.
+        </Text>
+        <Text> </Text>
         <Text color={C.muted}>
-          It is a fresh window, separate from your normal browser. It closes by itself when you are signed in.
+          It is a fresh window, separate from your normal browser. LeetVibe reads the session after you close it.
         </Text>
       </Box>
       <Text> </Text>
@@ -72,6 +80,7 @@ export function Login() {
   const { signIn, back } = useApp();
   const loginBrowser = useMemo(findLoginBrowser, []);
   const abort = useRef<AbortController | null>(null);
+  const [reading, setReading] = useState(false);
   useEffect(() => () => abort.current?.abort(), []);
   const [step, setStep] = useState<Step>('menu');
   const [browser, setBrowser] = useState('');
@@ -98,11 +107,15 @@ export function Login() {
   const viaBrowser = async () => {
     if (!loginBrowser) return;
     setError('');
+    setReading(false);
     setStep('browser');
     const controller = new AbortController();
     abort.current = controller;
     try {
-      const found = await browserLogin({ browser: loginBrowser, verify: verifySession, signal: controller.signal });
+      const found = await browserLogin({ browser: loginBrowser, verify: verifySession,
+        signal: controller.signal,
+        onReading: () => setReading(true),
+      });
       return signIn(found.session, found.user);
     } catch (cause) {
       if (!(cause instanceof LoginCancelled)) setError(errorMessage(cause));
@@ -128,7 +141,7 @@ export function Login() {
     setStep('session');
   };
   const windowSignIn = loginBrowser
-    ? [{ label: `Sign in in a ${loginBrowser.name} window`, hint: 'opens a fresh window, nothing to copy', run: () => void viaBrowser() }]
+    ? [{ label: `Sign in in a ${loginBrowser.name} window`, hint: 'sign in there, then close it', run: () => void viaBrowser() }]
     : [];
   const findSession = {
     label: isMac ? 'Find my browser session' : 'Find my Firefox session',
@@ -164,7 +177,7 @@ export function Login() {
         <Spinner label={browser ? `Checking ${browser}…` : 'Looking for browsers…'} />
       ) : null}
       {step === 'browser' && loginBrowser ? (
-        <BrowserWait name={loginBrowser.name} onCancel={() => abort.current?.abort()} />
+        <BrowserWait name={loginBrowser.name} reading={reading} onCancel={() => abort.current?.abort()} />
       ) : null}
       {step === 'session' || step === 'csrf' ? (
         <Box flexDirection="column">

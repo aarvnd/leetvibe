@@ -10,10 +10,12 @@ import type { Session } from './store.js';
 /**
  * Sign in through a browser window that LeetVibe opens itself.
  *
- * It starts a Chromium browser that is already installed, with an empty profile of its own, on
- * LeetCode's sign-in page. Because LeetVibe started that window, the browser lets it read that
- * window's cookies over its debugging pipe. Nothing is read from the person's normal profile, and
- * no network port is opened: the pipe is two file handles only this process holds.
+ * Step 1: it starts a Chromium browser that is already installed, with an empty profile of its
+ * own, on LeetCode's sign-in page. That window is a plain browser nothing controls, so every way
+ * of signing in works in it, Google included. The person signs in and closes the window.
+ * Step 2: it starts the same profile once more, hidden, and reads the LeetCode cookies over the
+ * browser's debugging pipe. Nothing is read from the person's normal profile, and no network port
+ * is opened: the pipe is two file handles only this process holds. Then the profile is deleted.
  */
 
 export interface LoginBrowser {
@@ -118,8 +120,7 @@ export class LoginCancelled extends Error {
 }
 
 const LOGIN_URL = 'https://leetcode.com/accounts/login/';
-const POLL_MS = 1000;
-const TIMEOUT_MS = 10 * 60 * 1000;
+const TIMEOUT_MS = 15 * 60 * 1000;
 
 function removeProfile(dir: string): void {
   try {
@@ -134,35 +135,45 @@ export interface BrowserLoginOptions {
   /** Check a session with LeetCode; returns the user only when it is really signed in. */
   verify: (session: Session) => Promise<User | null>;
   signal: AbortSignal;
-  /** For tests: accept the cookies as soon as they exist, signed in or not. */
-  url?: string;
+  /** Called when the window was closed and the session is being read. */
+  onReading?: () => void;
 }
 
-/** Open the sign-in window and wait until the person has signed in. */
-export async function browserLogin(options: BrowserLoginOptions): Promise<{ session: Session; user: User }> {
-  ensureConfigDir();
-  const profile = fs.mkdtempSync(path.join(configDir, 'signin-'));
-  if (process.platform !== 'win32') fs.chmodSync(profile, 0o700);
+const COMMON_FLAGS = ['--no-first-run', '--no-default-browser-check', '--disable-sync', '--disable-background-mode'];
 
-  let child: ChildProcess;
-  try {
-    child = spawn(
-      options.browser.path,
-      [
-        '--remote-debugging-pipe',
-        `--user-data-dir=${profile}`,
-        '--no-first-run',
-        '--no-default-browser-check',
-        '--disable-sync',
-        '--new-window',
-        options.url ?? LOGIN_URL,
-      ],
-      { stdio: ['ignore', 'ignore', 'ignore', 'pipe', 'pipe'], windowsHide: false },
-    );
-  } catch (cause) {
-    removeProfile(profile);
-    throw cause;
-  }
+/** Step 1: a plain window. Resolves when the person closes it. */
+function signInWindow(browser: LoginBrowser, profile: string, signal: AbortSignal): Promise<void> {
+  return new Promise<void>((resolve, reject) => {
+    const child = spawn(browser.path, [`--user-data-dir=${profile}`, ...COMMON_FLAGS, '--new-window', LOGIN_URL], {
+      stdio: 'ignore',
+    });
+    let failure: Error | null = null;
+    const stop = (error: Error) => {
+      failure = error;
+      child.kill();
+    };
+    const onAbort = () => stop(new LoginCancelled());
+    const timer = setTimeout(() => stop(new Error('Timed out waiting for the sign-in. Try again.')), TIMEOUT_MS);
+    signal.addEventListener('abort', onAbort, { once: true });
+    const done = (error: Error | null) => {
+      clearTimeout(timer);
+      signal.removeEventListener('abort', onAbort);
+      if (error) reject(error);
+      else resolve();
+    };
+    child.once('error', (error) => done(failure ?? error));
+    child.once('exit', () => done(failure));
+    if (signal.aborted) onAbort();
+  });
+}
+
+/** Step 2: open the profile again without a window and read its cookies. */
+async function readCookies(browser: LoginBrowser, profile: string): Promise<BrowserCookie[]> {
+  const child: ChildProcess = spawn(
+    browser.path,
+    ['--remote-debugging-pipe', '--headless=new', `--user-data-dir=${profile}`, ...COMMON_FLAGS, 'about:blank'],
+    { stdio: ['ignore', 'ignore', 'ignore', 'pipe', 'pipe'], windowsHide: true },
+  );
   const toBrowser = child.stdio[3] as Writable;
   const fromBrowser = child.stdio[4] as Readable;
 
@@ -187,34 +198,42 @@ export async function browserLogin(options: BrowserLoginOptions): Promise<{ sess
   toBrowser.on('error', () => {});
   fromBrowser.on('error', () => {});
 
-  const call = <T>(method: string, params: Record<string, unknown> = {}): Promise<T> =>
+  const call = <T>(method: string): Promise<T> =>
     new Promise<T>((resolve, reject) => {
       const id = nextId++;
       const timer = setTimeout(() => {
         waiting.delete(id);
         reject(new Error('The browser did not answer.'));
-      }, 8000);
+      }, 5000);
       waiting.set(id, (message) => {
         clearTimeout(timer);
         if (message.error) reject(new Error(message.error.message));
         else resolve(message.result as T);
       });
-      toBrowser.write(`${JSON.stringify({ id, method, params })}\0`);
+      toBrowser.write(`${JSON.stringify({ id, method, params: {} })}\0`);
     });
 
   let exited = false;
   const exit = new Promise<void>((resolve) => {
-    child.once('exit', () => {
+    const finish = () => {
       exited = true;
       resolve();
-    });
-    child.once('error', () => {
-      exited = true;
-      resolve();
-    });
+    };
+    child.once('exit', finish);
+    child.once('error', finish);
   });
 
-  const close = async () => {
+  try {
+    // The browser needs a moment to start; ask until it answers.
+    for (let attempt = 0; attempt < 6 && !exited; attempt++) {
+      try {
+        return (await call<{ cookies: BrowserCookie[] }>('Storage.getCookies')).cookies;
+      } catch {
+        await new Promise((resolve) => setTimeout(resolve, 500));
+      }
+    }
+    throw new Error(`Could not read the session from ${browser.name}. Try again, or paste the cookies.`);
+  } finally {
     if (!exited) {
       try {
         await call('Browser.close');
@@ -227,38 +246,24 @@ export async function browserLogin(options: BrowserLoginOptions): Promise<{ sess
       await exit;
       clearTimeout(killer);
     }
-    removeProfile(profile);
-  };
+  }
+}
 
+/** Open the sign-in window, wait until the person closes it, and take the session from it. */
+export async function browserLogin(options: BrowserLoginOptions): Promise<{ session: Session; user: User }> {
+  ensureConfigDir();
+  const profile = fs.mkdtempSync(path.join(configDir, 'signin-'));
+  if (process.platform !== 'win32') fs.chmodSync(profile, 0o700);
   try {
-    const started = Date.now();
-    let checked = '';
-    for (;;) {
-      if (options.signal.aborted) throw new LoginCancelled();
-      if (exited) throw new Error('The browser window was closed before you signed in.');
-      if (Date.now() - started > TIMEOUT_MS) throw new Error('Timed out waiting for the sign-in. Try again.');
-
-      let cookies: BrowserCookie[] = [];
-      try {
-        cookies = (await call<{ cookies: BrowserCookie[] }>('Storage.getCookies')).cookies;
-      } catch {
-        // the browser is still starting, or is closing: the checks above decide
-      }
-      const session = pickSession(cookies);
-      // LeetCode can set these cookies before the sign-in is finished, so ask it who this is,
-      // once for every new cookie value.
-      if (session && session.session !== checked) {
-        checked = session.session;
-        try {
-          const user = await options.verify(session);
-          if (user) return { session, user };
-        } catch {
-          checked = '';
-        }
-      }
-      await new Promise((resolve) => setTimeout(resolve, POLL_MS));
+    await signInWindow(options.browser, profile, options.signal);
+    options.onReading?.();
+    const session = pickSession(await readCookies(options.browser, profile));
+    const user = session ? await options.verify(session) : null;
+    if (!session || !user) {
+      throw new Error('You were not signed in when the window closed. Sign in to LeetCode first, then close the window.');
     }
+    return { session, user };
   } finally {
-    await close();
+    removeProfile(profile);
   }
 }
