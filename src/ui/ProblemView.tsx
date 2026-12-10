@@ -3,7 +3,7 @@ import path from 'node:path';
 import { Box, Text } from 'ink';
 import { useEffect, useMemo, useReducer, useRef, useState } from 'react';
 import { detectAi, isApple, streamChat, stripThinking, type AiServer, type ChatMessage } from '../ai/local.js';
-import { buildMessages, PRESETS } from '../ai/prompts.js';
+import { answerCode, buildMessages, PRESETS } from '../ai/prompts.js';
 import {
   JudgeTimeout,
   normalizeRun,
@@ -164,6 +164,7 @@ export function ProblemView({ slug }: { slug: string }) {
   const [streaming, setStreaming] = useState<string | null>(null);
   const [question, setQuestion] = useState('');
   const history = useRef<ChatMessage[]>([]);
+  const [aiBack, setAiBack] = useState(0);
 
   // Submissions tab: the list, the chosen row, and the code of the one being looked at
   const [subs, setSubs] = useState<SubmissionSummary[] | undefined>(undefined);
@@ -351,6 +352,7 @@ export function ProblemView({ slug }: { slug: string }) {
     setQuestion('');
     setTurns((previous) => [...previous, { role: 'user', text: shown }]);
     setStreaming('');
+    setAiBack(0);
     let answer = '';
     try {
       const messages = buildMessages(
@@ -380,6 +382,14 @@ export function ProblemView({ slug }: { slug: string }) {
     ];
     setTurns((previous) => [...previous, { role: 'assistant', text: final }]);
     setStreaming(null);
+  };
+
+  /** Copies the code of the latest answer, or the whole answer when it has no code block. */
+  const copyAnswer = () => {
+    const last = streaming ?? [...turns].reverse().find((turn) => turn.role === 'assistant')?.text;
+    if (!last) return setNotice('No answer to copy yet.');
+    const code = answerCode(last);
+    copy(code ?? last, code ? 'the code from the answer' : 'the answer');
   };
 
   const openAi = () => {
@@ -493,6 +503,7 @@ export function ProblemView({ slug }: { slug: string }) {
       const step = event.kind === 'wheelUp' ? -3 : 3;
       if (!inPane) return setScroll((value) => Math.max(0, Math.min(maxScroll, value + step)));
       if (tab === 'result') return setPaneScroll((value) => Math.max(0, value + step));
+      if (tab === 'ai') return setAiBack((value) => Math.max(0, value - step));
       if (tab === 'history') {
         if (viewing) return setPaneScroll((value) => Math.max(0, value + step));
         return setSubPick((value) => Math.max(0, Math.min((subs?.length ?? 1) - 1, value + Math.sign(step))));
@@ -650,6 +661,9 @@ export function ProblemView({ slug }: { slug: string }) {
     }
 
     if (mode === 'ai') {
+      if (key.ctrl && input === 'y') return copyAnswer();
+      if (key.pageUp) return setAiBack((value) => value + Math.max(1, contentHeight - 4));
+      if (key.pageDown) return setAiBack((value) => Math.max(0, value - Math.max(1, contentHeight - 4)));
       if (key.escape) {
         if (streaming != null) return abort.current?.abort();
         return setMode('command');
@@ -785,6 +799,8 @@ export function ProblemView({ slug }: { slug: string }) {
               ['3', 'review'],
               ['4', 'why failed'],
               ['5', 'solution'],
+              ['ctrl+y', 'copy answer', () => copyAnswer()],
+              ['pgup/pgdn', 'scroll'],
               ['esc', streaming != null ? 'stop' : 'done'],
             ]
           : [
@@ -910,6 +926,7 @@ export function ProblemView({ slug }: { slug: string }) {
                 focused={mode === 'ai'}
                 height={contentHeight}
                 width={paneWidth}
+                back={aiBack}
               />
             )}
           </Box>

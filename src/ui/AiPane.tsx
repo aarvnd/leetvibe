@@ -19,6 +19,7 @@ export function AiPane({
   focused,
   height,
   width,
+  back = 0,
 }: {
   /** undefined = still looking, null = none found */
   server: AiServer | null | undefined;
@@ -28,6 +29,8 @@ export function AiPane({
   input: string;
   focused: boolean;
   height: number;
+  /** Lines scrolled up from the end */
+  back?: number;
   width: number;
 }) {
   if (server === undefined) {
@@ -76,12 +79,15 @@ export function AiPane({
     }
   }
   const room = Math.max(1, height - 3);
-  const shown = lines.slice(-room);
+  // `back` = lines scrolled up from the newest one
+  const end = Math.max(Math.min(room, lines.length), lines.length - back);
+  const shown = lines.slice(Math.max(0, end - room), end);
 
   return (
     <Box flexDirection="column" height={height}>
       <Text color={C.faint} wrap="truncate-end">
         {server.name} · {server.model} · {serverPlace(server.baseUrl)}
+        {end < lines.length ? ` · ${lines.length - end} more lines below` : ''}
       </Text>
       <Box flexDirection="column" height={room}>
         {shown.length === 0 ? (

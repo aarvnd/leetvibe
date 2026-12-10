@@ -76,6 +76,13 @@ export function buildMessages(
   ];
 }
 
+/** The code blocks of an answer (``` fenced), or null when it has none. */
+export function answerCode(text: string): string | null {
+  const blocks = [...text.matchAll(/```[^\n]*\n([\s\S]*?)(?:```|$)/g)].map((match) => match[1]!.replace(/\s+$/, ''));
+  const code = blocks.filter(Boolean).join('\n\n');
+  return code || null;
+}
+
 /** Wrap text to a width, keeping existing line breaks and indentation. */
 export function wrapText(text: string, width: number): string[] {
   const out: string[] = [];

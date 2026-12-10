@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import type { Client } from '../src/api/client.js';
 import { latestAccepted, submissionList } from '../src/api/queries.js';
 import { historyTop } from '../src/ui/HistoryPane.js';
+import { answerCode } from '../src/ai/prompts.js';
 
 /** A client that answers GraphQL by query name, and records what it was asked. */
 function fakeClient(answers: Record<string, unknown>) {
@@ -72,5 +73,12 @@ describe('submission history', () => {
     expect(historyTop(0, 5, 10)).toBe(0);
     expect(historyTop(15, 20, 10)).toBe(10);
     expect(historyTop(8, 20, 10)).toBe(3);
+  });
+
+  it('takes the code out of an AI answer', () => {
+    expect(answerCode('Use a map.\n```java\nclass Solution {}\n```\nO(n).')).toBe('class Solution {}');
+    expect(answerCode('```\na\n```\nand\n```py\nb\n```')).toBe('a\n\nb');
+    expect(answerCode('```java\nclass Solution {')).toBe('class Solution {');
+    expect(answerCode('Just a hint.')).toBeNull();
   });
 });

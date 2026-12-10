@@ -98,7 +98,8 @@ editing). `s` submits and asks first. The verdict opens in the Result tab.
 
 **5. Stuck? Ask a local model.** `a` opens AI help. Press `1` for a hint, `2` for an explanation, `3`
 for a review, `4` to ask why the last run failed, `5` for the full solution, or type your own
-question. This needs a model
+question. `ctrl+y` copies the code from the latest answer (or the whole answer when it has no code),
+and `pgup`/`pgdn` or the mouse wheel scroll long answers. This needs a model
 running on your machine (see [Local AI help](#local-ai-help)); the picture uses a demo model.
 
 ![AI help](docs/screenshots/ai.svg)
