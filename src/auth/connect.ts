@@ -13,7 +13,8 @@ import type { Session } from './store.js';
  * network: the server is bound to the loopback address, takes one sign-in and closes.
  */
 
-export const INSTALL_URL = 'https://github.com/aarvnd/leetvibe/tree/main/extension#install';
+/** Chrome Web Store listing; Edge, Brave and other Chromium browsers install from it too. */
+export const INSTALL_URL = 'https://chromewebstore.google.com/detail/leetvibe-connect/kgpoeacmgmkfjkhngellhhndedkemham';
 const TIMEOUT_MS = 5 * 60 * 1000;
 const MAX_BODY = 16 * 1024;
 const MAX_TRIES = 5;

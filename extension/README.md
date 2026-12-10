@@ -15,7 +15,12 @@ Works in Chrome, Edge, Brave and other Chromium browsers.
 
 ## Install
 
-The extension is waiting for store review. Until it is listed, load it from this folder:
+**[Add it from the Chrome Web Store](https://chromewebstore.google.com/detail/leetvibe-connect/kgpoeacmgmkfjkhngellhhndedkemham)**. The same listing works in Edge, Brave and other
+Chromium browsers (Edge asks you to allow extensions from other stores once).
+
+Then go back to the LeetVibe sign-in page; it continues by itself.
+
+### Load it from this folder instead
 
 1. Download this repository (green **Code** button → Download ZIP) and unzip it.
 2. Open `chrome://extensions` (Edge: `edge://extensions`).

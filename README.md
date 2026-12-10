@@ -36,7 +36,7 @@ https://github.com/user-attachments/assets/68ec7708-adb0-4fc3-99ef-6569521ac2db
 ## Requirements
 
 - Node.js 22.13 or newer
-- To sign in with one click: Chrome, Edge or Brave with the [LeetVibe Connect](extension/) extension, or
+- To sign in with one click: Chrome, Edge or Brave with the [LeetVibe Connect](https://chromewebstore.google.com/detail/leetvibe-connect/kgpoeacmgmkfjkhngellhhndedkemham) extension, or
   Firefox. On macOS it can also reuse the session of the browser you already use.
 
 ## Install
@@ -155,7 +155,7 @@ has (`LEETCODE_SESSION` and `csrftoken`). There are three ways to give it them:
 
 - **With your browser, one click (Windows, Linux, macOS).** Choose "Sign in with my browser".
   LeetVibe opens a small page that it serves itself on `127.0.0.1` and shows a four-letter code. The
-  [LeetVibe Connect](extension/) extension (Chrome, Edge, Brave) shows the same code in its own box;
+  [LeetVibe Connect](https://chromewebstore.google.com/detail/leetvibe-connect/kgpoeacmgmkfjkhngellhhndedkemham) extension (Chrome, Edge, Brave) shows the same code in its own box;
   click **Connect** and it hands the two LeetCode cookies to LeetVibe on your computer, and to
   nothing else. It works however you sign in to LeetCode, Google and GitHub included. The first time,
   the page helps you add the extension.
