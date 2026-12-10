@@ -30,7 +30,7 @@ function serialized(backend: Backend): Backend {
   };
   return {
     listDirs: () => queued(() => backend.listDirs()),
-    commit: (files, text) => queued(() => backend.commit(files, text)),
+    commit: (files, text, when) => queued(() => backend.commit(files, text, when)),
     flush: () => queued(() => backend.flush()),
   };
 }

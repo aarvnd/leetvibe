@@ -12,7 +12,7 @@ import { runBackfill } from '../src/sync/backfill.js';
 import { GitBackend } from '../src/sync/git.js';
 import { toItem, type Backend } from '../src/sync/index.js';
 import { createJobs } from '../src/sync/jobs.js';
-import type { RepoFile, SyncItem } from '../src/sync/layout.js';
+import { commitDate, type RepoFile, type SyncItem } from '../src/sync/layout.js';
 
 const tick = (ms = 0) => new Promise((resolve) => setTimeout(resolve, ms));
 const client = {} as Client;
@@ -218,6 +218,7 @@ describe('token backend', () => {
     let branch = 'c0';
     let made = 0;
     let rejectNext = false;
+    const commits: Array<Record<string, any>> = [];
     vi.stubGlobal('fetch', async (url: string, init: { method: string; body?: string }) => {
       const route = url.replace('https://api.github.com/repos/me/dsa', '');
       calls.push(`${init.method} ${route.replace(/[0-9a-z]+$/, (id) => (route.includes('/git/trees/') ? ':sha' : id))}`);
@@ -227,6 +228,8 @@ describe('token backend', () => {
         text: async () => JSON.stringify(body),
       });
       const body = init.body ? JSON.parse(init.body) : {};
+      if (url === 'https://api.github.com/user') return reply(200, { id: 7, login: 'me', name: null, email: null });
+      if (init.method === 'POST' && route === '/git/commits') commits.push(body);
       if (init.method === 'GET' && route === '/git/ref/heads/main') return reply(200, { object: { sha: branch } });
       if (init.method === 'GET' && route.startsWith('/git/trees/')) {
         return reply(200, { sha: `t-${route.split('/').pop()}`, tree: [{ path: '1-two-sum', type: 'tree' }, { path: 'README.md', type: 'blob' }] });
@@ -246,6 +249,7 @@ describe('token backend', () => {
     });
     return {
       calls,
+      commits,
       branch: () => branch,
       rejectNext: () => (rejectNext = true),
     };
@@ -327,6 +331,82 @@ describe('git backend', () => {
       await backend.flush();
       expect(sh(remote, 'log', '--format=%s', 'main').split('\n')).toEqual(['two', 'theirs', 'one', 'first']);
       expect(await backend.listDirs()).toEqual(['1-a', '2-b']);
+    } finally {
+      fs.rmSync(root, { recursive: true, force: true });
+    }
+  });
+});
+
+describe('commit dates', () => {
+  const solved = Date.UTC(2025, 2, 14, 18, 30) / 1000;
+
+  it('uses the accepted time, and ignores missing or impossible ones', () => {
+    expect(commitDate({ solvedAt: solved })?.toISOString()).toBe('2025-03-14T18:30:00.000Z');
+    expect(commitDate({ solvedAt: null })).toBeUndefined();
+    expect(commitDate({})).toBeUndefined();
+    expect(commitDate({ solvedAt: 12 })).toBeUndefined();
+    expect(commitDate({ solvedAt: 1.5e9 + 0.5 })).toBeUndefined();
+    expect(commitDate({ solvedAt: solved }, (solved - 3600) * 1000)).toBeUndefined(); // in the future
+  });
+
+  it('carries the submission time from LeetCode into the item', () => {
+    const problem = { id: '1', slug: 'two-sum', title: 'Two Sum', difficulty: 'Easy' as const, content: '' };
+    const solution = { lang: 'java', code: '', runtime: '', memory: '', runtimePercentile: null, memoryPercentile: null };
+    expect(toItem(problem, { ...solution, timestamp: solved }).solvedAt).toBe(solved);
+    expect(toItem(problem, solution).solvedAt).toBeNull();
+  });
+
+  it('token mode: dated commits name the account once; undated ones stay as before', async () => {
+    const calls: string[] = [];
+    const bodies: Array<Record<string, any>> = [];
+    vi.stubGlobal('fetch', async (url: string, init: { method?: string; body?: string }) => {
+      calls.push(url);
+      const reply = (body: unknown) => ({ ok: true, status: 200, text: async () => JSON.stringify(body) });
+      if (url.endsWith('/user')) return reply({ id: 7, login: 'me', name: null, email: null });
+      if (url.endsWith('/git/ref/heads/main')) return reply({ object: { sha: 'c0' } });
+      if (url.includes('/git/trees/')) return reply({ sha: 't0', tree: [] });
+      if (url.endsWith('/git/trees')) return reply({ sha: `t${bodies.length + 1}` });
+      if (url.endsWith('/git/commits')) {
+        bodies.push(JSON.parse(init.body!));
+        return reply({ sha: `c${bodies.length}` });
+      }
+      return reply({});
+    });
+    const backend = new ApiBackend('token', 'me', 'dsa', 'main');
+    const when = new Date(solved * 1000);
+    await backend.commit([{ path: '1-a/a.java', content: 'a' }], 'one', when);
+    await backend.commit([{ path: '2-b/b.java', content: 'b' }], 'two', when);
+    await backend.commit([{ path: '3-c/c.java', content: 'c' }], 'three');
+    const by = { name: 'me', email: '7+me@users.noreply.github.com', date: '2025-03-14T18:30:00.000Z' };
+    expect(bodies[0]).toMatchObject({ message: 'one', author: by, committer: by });
+    expect(bodies[1]).toMatchObject({ author: by, committer: by });
+    expect(bodies[2]).not.toHaveProperty('author');
+    expect(bodies[2]).not.toHaveProperty('committer');
+    expect(calls.filter((url) => url.endsWith('/user'))).toHaveLength(1);
+    vi.unstubAllGlobals();
+  });
+
+  it('git mode: the commit carries the date as author and committer date', async () => {
+    const root = fs.mkdtempSync(path.join(os.tmpdir(), 'leetvibe-date-'));
+    const sh = (cwd: string, ...args: string[]) => execFileSync('git', args, { cwd, stdio: 'pipe' }).toString().trim();
+    try {
+      const remote = path.join(root, 'remote.git');
+      const mine = path.join(root, 'mine');
+      sh(root, 'init', '--quiet', '--bare', '-b', 'main', remote);
+      sh(root, 'clone', '--quiet', remote, mine);
+      sh(mine, 'config', 'user.name', 'Test');
+      sh(mine, 'config', 'user.email', 'test@example.com');
+      fs.writeFileSync(path.join(mine, 'README.md'), 'hi\n');
+      sh(mine, 'add', '.');
+      sh(mine, 'commit', '--quiet', '-m', 'first');
+      sh(mine, 'push', '--quiet', 'origin', 'HEAD:main');
+      const backend = new GitBackend(mine, 'main');
+      await backend.commit([{ path: '1-a/a.java', content: 'a\n' }], 'old', new Date(solved * 1000));
+      await backend.commit([{ path: '2-b/b.java', content: 'b\n' }], 'new');
+      await backend.flush();
+      const log = sh(remote, 'log', '--format=%s %aI %cI', 'main').split('\n');
+      expect(log[1]).toMatch(/^old 2025-03-14T\S+ 2025-03-14T\S+$/);
+      expect(log[0]).not.toContain('2025-03-14');
     } finally {
       fs.rmSync(root, { recursive: true, force: true });
     }
