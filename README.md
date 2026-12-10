@@ -226,6 +226,11 @@ skipped. Statements of premium problems are not copied into the repo, only the t
 `leetvibe logout` and Disconnect remove the saved access from this computer. To revoke the access on
 GitHub itself, open github.com/settings/applications.
 
+A backfill dates each commit on the day the solution was accepted, so the contribution graph shows
+the real days (LeetVibe 0.1.8 or newer). GitHub only counts a commit for you when its email belongs to
+your account: with your own git, set `git config --global user.email` to an address listed at
+github.com/settings/emails first. LeetVibe refuses placeholder addresses such as `you@example.com`.
+
 Each accepted solution becomes one commit: `<number>-<slug>/<slug>.<ext>` plus a `README.md` with the
 problem statement, and a message like `Time: 2 ms (98.50%) | Memory: 44 MB (60.10%) - LeetVibe`. A
 folder that already exists for the same problem is reused, so repos made with LeetSync keep working.

@@ -1,12 +1,12 @@
 {
   "name": "leetvibe",
-  "version": "0.1.10",
+  "version": "0.1.11",
   "lockfileVersion": 3,
   "requires": true,
   "packages": {
     "": {
       "name": "leetvibe",
-      "version": "0.1.10",
+      "version": "0.1.11",
       "license": "MIT",
       "dependencies": {
         "html-to-text": "^9.0.5",

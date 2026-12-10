@@ -114,6 +114,17 @@ export async function connectGit(
 }
 
 /** Keep one instance per repo: it pulls once, then only pushes. */
+/** Emails copied from examples, which GitHub cannot tie to the user's account. */
+export function isPlaceholderEmail(email: string): boolean {
+  const value = email.trim().toLowerCase();
+  const domain = value.split('@')[1] ?? '';
+  return (
+    !value.includes('@') ||
+    /(^|\.)(example\.(com|org|net)|localhost|local|invalid|test)$/.test(domain) ||
+    /^(you|your[-_.]?email|email|user|name)@/.test(value)
+  );
+}
+
 export class GitBackend {
   private pulled = false;
   private identified = false;
@@ -163,7 +174,13 @@ export class GitBackend {
       const email = await git(['config', 'user.email'], this.dir).catch(() => '');
       if (!name || !email) {
         throw new Error(
-          'git does not know who you are. Run: git config --global user.name "Your Name" and git config --global user.email you@example.com',
+          'git does not know who you are. Run: git config --global user.name "Your Name" and git config --global user.email <the email of your GitHub account>',
+        );
+      }
+      if (isPlaceholderEmail(email)) {
+        throw new Error(
+          `git's email is "${email}", a placeholder, so GitHub would not count these commits as yours (or would credit someone else). ` +
+            'Run: git config --global user.email <the email of your GitHub account> (see github.com/settings/emails), then try again.',
         );
       }
       this.identified = true;

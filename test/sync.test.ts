@@ -309,7 +309,7 @@ describe('git backend', () => {
       for (const dir of [mine, theirs]) {
         sh(root, 'clone', '--quiet', remote, dir);
         sh(dir, 'config', 'user.name', 'Test');
-        sh(dir, 'config', 'user.email', 'test@example.com');
+        sh(dir, 'config', 'user.email', 'tester@leetvibe.dev');
       }
       fs.writeFileSync(path.join(theirs, 'README.md'), 'hi\n');
       sh(theirs, 'add', '.');
@@ -395,7 +395,7 @@ describe('commit dates', () => {
       sh(root, 'init', '--quiet', '--bare', '-b', 'main', remote);
       sh(root, 'clone', '--quiet', remote, mine);
       sh(mine, 'config', 'user.name', 'Test');
-      sh(mine, 'config', 'user.email', 'test@example.com');
+      sh(mine, 'config', 'user.email', 'tester@leetvibe.dev');
       fs.writeFileSync(path.join(mine, 'README.md'), 'hi\n');
       sh(mine, 'add', '.');
       sh(mine, 'commit', '--quiet', '-m', 'first');
@@ -436,3 +436,14 @@ describe('rate limit relief', () => {
     expect(other).toHaveLength(3);
   });
 });
+
+describe('git identity', () => {
+  it('spots emails copied from examples', async () => {
+    const { isPlaceholderEmail } = await import('../src/sync/git.js');
+    for (const email of ['your-email@example.com', 'you@example.com', 'a@b.local', 'nobody', 'user@gmail.com'])
+      expect(isPlaceholderEmail(email)).toBe(true);
+    for (const email of ['atul@gmail.com', '1234+atul@users.noreply.github.com', 'hello@arvind.codes'])
+      expect(isPlaceholderEmail(email)).toBe(false);
+  });
+});
+
