@@ -244,25 +244,66 @@ export interface AcceptedSubmission {
   timestamp: number | null;
 }
 
-/** The most recent accepted submission of the signed-in user for a problem, with its code. */
-export async function latestAccepted(client: Client, slug: string): Promise<AcceptedSubmission | null> {
+export interface SubmissionSummary {
+  id: string;
+  /** e.g. Accepted, Wrong Answer, Time Limit Exceeded */
+  status: string;
+  /** Language slug, e.g. java, python3 */
+  lang: string;
+  runtime: string;
+  memory: string;
+  /** Unix seconds; null when LeetCode did not say */
+  timestamp: number | null;
+}
+
+function unixSeconds(value: unknown): number | null {
+  return /^\d{9,11}$/.test(String(value ?? '')) ? Number(value) : null;
+}
+
+/** The signed-in user's latest submissions for a problem, newest first (at most 20). */
+export async function submissionList(client: Client, slug: string): Promise<SubmissionSummary[]> {
   const list = await client.gql<{
-    questionSubmissionList: { submissions: Array<{ id: string; statusDisplay: string; lang: string; timestamp?: string | number | null }>;
+    questionSubmissionList: {
+      submissions: Array<{
+        id?: string | number | null;
+        statusDisplay?: string | null;
+        lang?: string | null;
+        runtime?: string | null;
+        memory?: string | null;
+        timestamp?: string | number | null;
+      }> | null;
     } | null;
   }>(
     `query submissionList($offset: Int!, $limit: Int!, $questionSlug: String!) {
       questionSubmissionList(offset: $offset, limit: $limit, questionSlug: $questionSlug) {
-        submissions { id statusDisplay lang timestamp }
+        submissions { id statusDisplay lang runtime memory timestamp }
       }
     }`,
     { offset: 0, limit: 20, questionSlug: slug },
     `${BASE}/problems/${slug}/submissions/`,
   );
-  const accepted = list.questionSubmissionList?.submissions.find(
-    (submission) => submission.statusDisplay === 'Accepted',
-  );
-  if (!accepted) return null;
+  return (list.questionSubmissionList?.submissions ?? [])
+    .filter((item) => /^\d+$/.test(String(item.id ?? '')))
+    .map((item) => ({
+      id: String(item.id),
+      status: item.statusDisplay ?? '',
+      lang: item.lang ?? '',
+      runtime: item.runtime && item.runtime !== 'N/A' ? item.runtime : '',
+      memory: item.memory && item.memory !== 'N/A' ? item.memory : '',
+      timestamp: unixSeconds(item.timestamp),
+    }));
+}
 
+export interface SubmissionCode {
+  code: string;
+  runtime: string;
+  memory: string;
+  runtimePercentile: number | null;
+  memoryPercentile: number | null;
+}
+
+/** The code and numbers of one of the signed-in user's submissions. */
+export async function submissionCode(client: Client, id: string, slug: string): Promise<SubmissionCode | null> {
   const details = await client.gql<{
     submissionDetails: {
       code: string;
@@ -277,19 +318,25 @@ export async function latestAccepted(client: Client, slug: string): Promise<Acce
         code runtimeDisplay runtimePercentile memoryDisplay memoryPercentile
       }
     }`,
-    { submissionId: Number(accepted.id) },
-    `${BASE}/problems/${slug}/submissions/${accepted.id}/`,
+    { submissionId: Number(id) },
+    `${BASE}/problems/${slug}/submissions/${id}/`,
   );
   const detail = details.submissionDetails;
   if (!detail) return null;
   return {
-    id: accepted.id,
-    lang: accepted.lang,
     code: detail.code,
     runtime: detail.runtimeDisplay ?? '',
     memory: detail.memoryDisplay ?? '',
     runtimePercentile: detail.runtimePercentile,
     memoryPercentile: detail.memoryPercentile,
-    timestamp: /^\d{9,11}$/.test(String(accepted.timestamp ?? '')) ? Number(accepted.timestamp) : null,
   };
+}
+
+/** The most recent accepted submission of the signed-in user for a problem, with its code. */
+export async function latestAccepted(client: Client, slug: string): Promise<AcceptedSubmission | null> {
+  const accepted = (await submissionList(client, slug)).find((item) => item.status === 'Accepted');
+  if (!accepted) return null;
+  const detail = await submissionCode(client, accepted.id, slug);
+  if (!detail) return null;
+  return { id: accepted.id, lang: accepted.lang, ...detail, timestamp: accepted.timestamp };
 }

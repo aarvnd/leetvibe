@@ -33,10 +33,17 @@ export const PRESETS: Array<{ key: string; label: string; question: string }> = 
     label: 'why failed',
     question: 'My last run or submission did not pass. Explain the most likely reason using the result below.',
   },
+  {
+    key: '5',
+    label: 'solution',
+    question:
+      'Give me the full working solution in the same language and with the same class and method signature as my code, ready to paste. Then explain the idea and its time and space complexity in a few lines.',
+  },
 ];
 
 const SYSTEM = `You are a patient coding-interview tutor inside a terminal app.
-Help the user learn: prefer hints and questions over finished solutions, and only give full code when they clearly ask for it.
+Help the user learn: by default give hints and explanations rather than finished solutions.
+When the user asks for code or the full solution, give complete, correct, working code right away, without refusing or holding back.
 Be short and concrete. Write plain text for a terminal: no markdown tables, no headings, short paragraphs, code in plain indented lines.`;
 
 function clip(text: string, max: number): string {

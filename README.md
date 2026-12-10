@@ -84,6 +84,11 @@ list, `/` searches, `d` cycles difficulty, `s` cycles status, `enter` opens the 
 in the code) and type or paste. It is saved as you type. `esc` leaves the editor. Every button in the
 bottom bars can also be clicked.
 
+Solved it before, on the website or another computer? The problem opens with your last accepted code
+in that language instead of the starter. `h` opens the Submissions tab: your latest 20 submissions
+with verdict, language, runtime, memory and date. `enter` shows one's code, `c` copies it and `u`
+puts it in your editor (asks first).
+
 ![Question and editor side by side](docs/screenshots/editor.svg)
 
 **4. Run, then submit.** `r` runs your code on LeetCode with the sample testcases (`ctrl+r` while
@@ -92,7 +97,8 @@ editing). `s` submits and asks first. The verdict opens in the Result tab.
 ![Run result](docs/screenshots/result.svg)
 
 **5. Stuck? Ask a local model.** `a` opens AI help. Press `1` for a hint, `2` for an explanation, `3`
-for a review, `4` to ask why the last run failed, or type your own question. This needs a model
+for a review, `4` to ask why the last run failed, `5` for the full solution, or type your own
+question. This needs a model
 running on your machine (see [Local AI help](#local-ai-help)); the picture uses a demo model.
 
 ![AI help](docs/screenshots/ai.svg)
@@ -134,8 +140,8 @@ submission is pushed in the background, and "Backfill old solutions" copies your
 | `/help` | Commands and keys |
 
 In a problem: `e` edit in the right pane (`esc` when done, `ctrl+r` runs while editing), `o` open your
-own editor, `r` run, `s` submit, `a` AI help, `t` edit testcases, `g` push to GitHub, `tab` switch
-Code / Result / AI, `esc` back.
+own editor, `r` run, `s` submit, `a` AI help, `t` edit testcases, `g` push to GitHub, `h` your
+submissions, `tab` switch Code / Result / Submissions / AI, `esc` back.
 
 While editing: drag with the mouse or hold `shift` with the arrow keys to select, `ctrl+a` select all,
 `ctrl+x` delete the selection (or the current line), `ctrl+k` reset to the starter code, `ctrl+l`

@@ -1,6 +1,6 @@
 {
   "name": "leetvibe",
-  "version": "0.1.8",
+  "version": "0.1.9",
   "description": "LeetCode in your terminal: browse, search, run, submit and track your streak.",
   "license": "MIT",
   "author": "Arvind Kumar",

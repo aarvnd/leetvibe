@@ -17,7 +17,8 @@ const KEYS: Array<[string, string]> = [
   ['a', 'Ask a local AI model for help'],
   ['t', 'Edit the testcases used by Run'],
   ['g', 'Push your accepted solution to GitHub'],
-  ['tab', 'Switch Code / Result / AI'],
+  ['h', 'Your past submissions and their code'],
+  ['tab', 'Switch Code / Result / Submissions / AI'],
   ['[  ]', 'Scroll the result'],
   ['esc', 'Go back'],
 ];

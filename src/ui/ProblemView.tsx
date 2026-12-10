@@ -13,7 +13,14 @@ import {
   startSubmit,
   type Verdict,
 } from '../api/judge.js';
-import { getProblem, type Problem } from '../api/queries.js';
+import {
+  getProblem,
+  latestAccepted,
+  submissionCode,
+  submissionList,
+  type Problem,
+  type SubmissionSummary,
+} from '../api/queries.js';
 import { copyText } from '../lib/clipboard.js';
 import { editorText, editReduce, selectedText, selection } from '../lib/editor.js';
 import { renderProblem } from '../lib/render.js';
@@ -28,6 +35,7 @@ import {
 import { fetchItem, toItem } from '../sync/index.js';
 import { jobs } from '../sync/jobs.js';
 import { AiPane, type AiTurn } from './AiPane.js';
+import { HistoryPane, submittedAt } from './HistoryPane.js';
 import { codeGeometry, CodePane } from './CodePane.js';
 import { useScreenMouse } from './mouse.js';
 import { useApp } from './context.js';
@@ -36,10 +44,10 @@ import { ResultPanel, verdictLines } from './ResultPanel.js';
 import { StatusLine } from './StatusLine.js';
 import { applyKey, errorMessage, Spinner, useKeys, useTermSize } from './util.js';
 
-type Phase = 'idle' | 'confirm' | 'confirmReset' | 'running' | 'submitting' | 'waiting';
+type Phase = 'idle' | 'confirm' | 'confirmReset' | 'confirmUse' | 'running' | 'submitting' | 'waiting';
 /** command = single-key shortcuts, edit = typing goes to the code, ai = typing goes to the question */
 type Mode = 'command' | 'edit' | 'ai';
-type Tab = 'code' | 'result' | 'ai';
+type Tab = 'code' | 'result' | 'history' | 'ai';
 interface Pending {
   kind: 'run' | 'submit';
   id: string;
@@ -50,6 +58,7 @@ interface Pending {
 const TAB_NAMES: Record<Tab, string> = {
   code: 'Code',
   result: 'Result',
+  history: 'Submissions',
   ai: 'AI help',
 };
 
@@ -155,6 +164,13 @@ export function ProblemView({ slug }: { slug: string }) {
   const [streaming, setStreaming] = useState<string | null>(null);
   const [question, setQuestion] = useState('');
   const history = useRef<ChatMessage[]>([]);
+
+  // Submissions tab: the list, the chosen row, and the code of the one being looked at
+  const [subs, setSubs] = useState<SubmissionSummary[] | undefined>(undefined);
+  const [subsError, setSubsError] = useState('');
+  const [subPick, setSubPick] = useState(0);
+  const [viewing, setViewing] = useState<{ item: SubmissionSummary; code: string } | null>(null);
+  const subsAsked = useRef(false);
   const abort = useRef<AbortController | null>(null);
 
   useEffect(() => {
@@ -199,13 +215,31 @@ export function ProblemView({ slug }: { slug: string }) {
   useEffect(() => {
     if (!problem) return;
     let text: string;
+    let saved = true;
     try {
       text = fs.readFileSync(file, 'utf8');
     } catch {
+      saved = false;
       text = problem.snippets.find((snippet) => snippet.langSlug === lang)?.code ?? '';
     }
     touched.current = false;
     dispatch({ type: 'set', text });
+    // Solved before, but not on this computer: show the last accepted code instead of the starter.
+    if (saved || !user || problem.status !== 'ac') return;
+    let alive = true;
+    latestAccepted(client, problem.slug)
+      .then((accepted) => {
+        if (!alive || !accepted || accepted.lang !== lang || touched.current || fs.existsSync(file)) return;
+        dispatch({ type: 'set', text: accepted.code });
+        const when = submittedAt(accepted.timestamp);
+        setNotice(`Loaded your accepted solution${when ? ` from ${when}` : ''}. It is saved when you edit it.`);
+      })
+      .catch(() => {
+        // keep the starter code
+      });
+    return () => {
+      alive = false;
+    };
   }, [problem, lang, file]);
 
   // Save while typing.
@@ -271,6 +305,7 @@ export function ProblemView({ slug }: { slug: string }) {
       setPaneScroll(0);
       setNotice('');
       setPhase('idle');
+      if (job.kind === 'submit' && subsAsked.current) void loadSubs();
       if (job.kind === 'submit' && next.ok && config.github?.auto) {
         pushToGitHub({
           lang,
@@ -379,6 +414,49 @@ export function ProblemView({ slug }: { slug: string }) {
     setNotice(`Code reset to the ${languageName(lang)} starter.`);
   };
 
+  const loadSubs = async () => {
+    if (!user) return;
+    subsAsked.current = true;
+    setSubsError('');
+    try {
+      const list = await submissionList(client, slug);
+      setSubs(list);
+      setSubPick((value) => Math.min(value, Math.max(0, list.length - 1)));
+    } catch (error) {
+      setSubsError(errorMessage(error));
+    }
+  };
+
+  const openHistory = () => {
+    setTab('history');
+    setPaneScroll(0);
+    if (!subsAsked.current) void loadSubs();
+  };
+
+  const showSubmission = async (item: SubmissionSummary) => {
+    setNotice('Loading that submission…');
+    try {
+      const detail = await submissionCode(client, item.id, slug);
+      if (!detail) return setNotice('LeetCode did not return the code of that submission.');
+      setViewing({ item, code: detail.code });
+      setPaneScroll(0);
+      setNotice('');
+    } catch (error) {
+      setNotice(errorMessage(error));
+    }
+  };
+
+  const applySubmission = () => {
+    if (!viewing || !file) return;
+    fs.mkdirSync(path.dirname(file), { recursive: true });
+    fs.writeFileSync(file, viewing.code);
+    edit({ type: 'set', text: viewing.code });
+    setViewing(null);
+    setTab('code');
+    const when = submittedAt(viewing.item.timestamp);
+    setNotice(`Your code is now the submission${when ? ` from ${when}` : ''}.`);
+  };
+
   // Statement selection in reading order
   const pickedRange = (() => {
     if (!picked) return null;
@@ -402,10 +480,10 @@ export function ProblemView({ slug }: { slug: string }) {
     setNotice(`Copied ${what} to the clipboard.`);
   };
 
-  const tabOrder: Tab[] = verdict ? ['code', 'result', 'ai'] : ['code', 'ai'];
+  const tabOrder: Tab[] = verdict ? ['code', 'result', 'history', 'ai'] : ['code', 'history', 'ai'];
 
   useScreenMouse((event) => {
-    if (!problem?.content || phase === 'confirm' || phase === 'confirmReset') return;
+    if (!problem?.content || phase === 'confirm' || phase === 'confirmReset' || phase === 'confirmUse') return;
     const inPane =
       event.x >= paneX - 2 &&
       event.x < paneX + paneWidth + 2 &&
@@ -415,6 +493,10 @@ export function ProblemView({ slug }: { slug: string }) {
       const step = event.kind === 'wheelUp' ? -3 : 3;
       if (!inPane) return setScroll((value) => Math.max(0, Math.min(maxScroll, value + step)));
       if (tab === 'result') return setPaneScroll((value) => Math.max(0, value + step));
+      if (tab === 'history') {
+        if (viewing) return setPaneScroll((value) => Math.max(0, value + step));
+        return setSubPick((value) => Math.max(0, Math.min((subs?.length ?? 1) - 1, value + Math.sign(step))));
+      }
       if (tab === 'code') {
         codeTop.current = Math.max(0, Math.min(maxTop, codeTop.current + step));
         repaint((value) => value + 1);
@@ -470,6 +552,7 @@ export function ProblemView({ slug }: { slug: string }) {
         const width = TAB_NAMES[name].length + 2;
         if (event.x >= x && event.x < x + width) {
           if (name === 'ai') return openAi();
+          if (name === 'history') return openHistory();
           setPaneScroll(0);
           setMode('command');
           return setTab(name);
@@ -491,6 +574,7 @@ export function ProblemView({ slug }: { slug: string }) {
     if (input === 'a') return openAi();
     if (phase !== 'idle') return;
     if (input === 'c') return copy(description.join('\n'), 'the whole question');
+    if (input === 'h') return openHistory();
     if (input === 'l') return go({ name: 'lang' });
     if (input === 'x') return setPhase('confirmReset');
     if (input === 'o') return openOutside(file);
@@ -521,6 +605,11 @@ export function ProblemView({ slug }: { slug: string }) {
     if (phase === 'confirmReset') {
       setPhase('idle');
       if (input === 'y' || input === 'Y') reset();
+      return;
+    }
+    if (phase === 'confirmUse') {
+      setPhase('idle');
+      if (input === 'y' || input === 'Y') applySubmission();
       return;
     }
 
@@ -576,6 +665,30 @@ export function ProblemView({ slug }: { slug: string }) {
       return setQuestion(applyKey(question, input, key));
     }
 
+    if (tab === 'history' && phase === 'idle') {
+      if (viewing) {
+        const lines = viewing.code.split('\n').length;
+        if (key.escape) return setViewing(null);
+        if (key.upArrow || input === 'k') return setPaneScroll((value) => Math.max(0, value - 1));
+        if (key.downArrow || input === 'j') return setPaneScroll((value) => Math.min(Math.max(0, lines - contentHeight), value + 1));
+        if (key.pageUp) return setPaneScroll((value) => Math.max(0, value - contentHeight));
+        if (key.pageDown || input === ' ')
+          return setPaneScroll((value) => Math.min(Math.max(0, lines - contentHeight), value + contentHeight));
+        if (input === 'c') return copy(viewing.code, 'the submission code');
+        if (input === 'u') {
+          if (viewing.item.lang !== lang) {
+            return setNotice(
+              `That submission is ${languageName(viewing.item.lang)}; switch to it with l first, then press u.`,
+            );
+          }
+          return setPhase('confirmUse');
+        }
+      } else if (subs && subs.length > 0) {
+        if (key.upArrow || input === 'k') return setSubPick((value) => Math.max(0, value - 1));
+        if (key.downArrow || input === 'j') return setSubPick((value) => Math.min(subs.length - 1, value + 1));
+        if (key.return) return void showSubmission(subs[subPick]!);
+      }
+    }
     if (key.escape) return back();
     if (key.upArrow || input === 'k') return setScroll((value) => Math.max(0, value - 1));
     if (key.downArrow || input === 'j') return setScroll((value) => Math.min(maxScroll, value + 1));
@@ -589,7 +702,8 @@ export function ProblemView({ slug }: { slug: string }) {
 
     if (key.tab || input === 'v') {
       setPaneScroll(0);
-      return setTab(tabOrder[(tabOrder.indexOf(tab) + 1) % tabOrder.length]!);
+      const next = tabOrder[(tabOrder.indexOf(tab) + 1) % tabOrder.length]!;
+      return next === 'history' ? openHistory() : setTab(next);
     }
     if (input === 'e' || input === 'i' || key.return) {
       setTab('code');
@@ -630,7 +744,7 @@ export function ProblemView({ slug }: { slug: string }) {
   ];
   // Buttons that belong to the code / result / AI pane
   const paneKeys: KeyItem[] =
-    phase === 'confirm' || phase === 'confirmReset'
+    phase === 'confirm' || phase === 'confirmReset' || phase === 'confirmUse'
       ? [
           ['y', 'yes'],
           ['n', 'no'],
@@ -647,13 +761,30 @@ export function ProblemView({ slug }: { slug: string }) {
             ['▸', 'AI', () => act('a')],
             ['▸', 'tests', () => act('t')],
           ]
-        : mode === 'ai'
+        : tab === 'history' && mode === 'command'
+          ? viewing
+            ? [
+                ['↑↓', 'scroll'],
+                ['u', 'use this code', () => setPhase('confirmUse')],
+                ['c', 'copy code', () => copy(viewing.code, 'the submission code')],
+                ['esc', 'list'],
+                ['tab', 'pane'],
+              ]
+            : [
+                ['↑↓', 'choose'],
+                ['enter', 'show code', () => subs?.[subPick] && void showSubmission(subs[subPick]!)],
+                ['e', 'edit'],
+                ['tab', 'pane'],
+                ['esc', 'back'],
+              ]
+          : mode === 'ai'
           ? [
               ['enter', 'ask'],
               ['1', 'hint'],
               ['2', 'explain'],
               ['3', 'review'],
               ['4', 'why failed'],
+              ['5', 'solution'],
               ['esc', streaming != null ? 'stop' : 'done'],
             ]
           : [
@@ -666,6 +797,7 @@ export function ProblemView({ slug }: { slug: string }) {
               ['x', 'reset'],
               ['o', 'editor'],
               ['g', 'GitHub'],
+              ['h', 'submissions'],
               ...(pending ? ([['w', 'wait']] as KeyItem[]) : []),
               ['tab', 'pane'],
             ];
@@ -751,6 +883,22 @@ export function ProblemView({ slug }: { slug: string }) {
                 width={paneWidth}
                 focused={mode === 'edit'}
               />
+            ) : tab === 'history' && viewing ? (
+              <Box flexDirection="column" height={contentHeight}>
+                <Text wrap="truncate-end" color={C.faint}>
+                  {viewing.item.status} · {languageName(viewing.item.lang)} · {submittedAt(viewing.item.timestamp)}
+                </Text>
+                <CodePane
+                  editor={{ lines: viewing.code.split('\n'), row: 0, col: 0 }}
+                  lang={viewing.item.lang}
+                  top={Math.min(paneScroll, Math.max(0, viewing.code.split('\n').length - (contentHeight - 1)))}
+                  height={contentHeight - 1}
+                  width={paneWidth}
+                  focused={false}
+                />
+              </Box>
+            ) : tab === 'history' ? (
+              <HistoryPane list={subs} error={subsError} signedIn={Boolean(user)} pick={subPick} height={contentHeight} />
             ) : tab === 'result' && verdict ? (
               <ResultPanel verdict={verdict} height={contentHeight} scroll={resultScroll} />
             ) : (
@@ -789,6 +937,13 @@ export function ProblemView({ slug }: { slug: string }) {
         <Text color={C.medium} bold wrap="truncate-end">
           {' '}
           Replace your code with the {languageName(lang)} starter? This cannot be undone.
+        </Text>
+      ) : phase === 'confirmUse' ? (
+        <Text color={C.medium} bold wrap="truncate-end">
+          {' '}
+          Replace your code with this submission? This cannot be undone.
+          <Text color={C.accent}> y</Text>
+          <Text color={C.muted}> yes · any other key cancels</Text>
         </Text>
       ) : notice ? (
         <Text color={C.medium} wrap="truncate-end">
