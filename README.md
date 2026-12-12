@@ -149,8 +149,10 @@ While editing: drag with the mouse or hold `shift` with the arrow keys to select
 change language. Typing or pasting replaces the selection.
 
 The mouse works too: click any button in the bottom bar, click in the code to place the cursor, click
-a tab, scroll with the wheel. While the app uses the mouse, your terminal's own text selection needs a
-modifier key (`fn` in Apple Terminal, `option` in iTerm2). To turn mouse support off, set
+a tab, scroll with the wheel. Drag over text in the question, the code, the AI answer, a submission or
+the result to select it; it is copied when you let go of the button. While the app uses the mouse, your
+terminal's own text selection needs a modifier key (`fn` in Apple Terminal, `option` in iTerm2 and
+Ghostty, `shift` in Windows Terminal and most Linux terminals). To turn mouse support off, set
 `"mouse": false` in `~/.config/leetvibe/config.json`.
 
 Solutions are saved in `~/leetvibe/<number>-<slug>/`.

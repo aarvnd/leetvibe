@@ -1,5 +1,6 @@
 import { Box, Text } from 'ink';
 import type { Verdict } from '../api/judge.js';
+import { SELECTED } from './AiPane.js';
 import { C } from './kit.js';
 
 interface Part {
@@ -20,6 +21,16 @@ function field(name: string, value: string, color?: string): Line[] {
     { text: `   ${index === 0 ? name.padEnd(9) : ' '.repeat(9)} `, color: C.muted },
     { text: row, color },
   ]);
+}
+
+/** The plain text of one result line. */
+export function lineText(line: Line): string {
+  return line.map((part) => part.text).join('');
+}
+
+/** The first line shown for a scroll position. */
+export function resultStart(count: number, height: number, scroll: number): number {
+  return Math.max(0, Math.min(scroll, count - height));
 }
 
 export function verdictLines(verdict: Verdict): Line[] {
@@ -83,16 +94,33 @@ export function ResultPanel({
   verdict,
   height,
   scroll,
+  pick,
 }: {
   verdict: Verdict;
   height: number;
   scroll: number;
+  /** Mouse selection: the selected columns of a line, if any */
+  pick?: (row: number) => [number, number] | null;
 }) {
   const lines = verdictLines(verdict);
-  const start = Math.max(0, Math.min(scroll, lines.length - height));
+  const start = resultStart(lines.length, height, scroll);
   return (
     <Box flexDirection="column" height={height}>
-      {lines.slice(start, start + height).map((line, index) => (
+      {lines.slice(start, start + height).map((line, index) => {
+        const columns = pick?.(start + index);
+        if (columns) {
+          const text = lineText(line);
+          return (
+            <Text key={index} wrap="truncate-end">
+              {text.slice(0, columns[0])}
+              <Text backgroundColor={SELECTED} color="white">
+                {text.slice(columns[0], columns[1]) || ' '}
+              </Text>
+              {text.slice(columns[1])}
+            </Text>
+          );
+        }
+        return (
         <Text key={index} wrap="truncate-end">
           {line.length === 0
             ? ' '
@@ -102,7 +130,8 @@ export function ResultPanel({
                 </Text>
               ))}
         </Text>
-      ))}
+        );
+      })}
     </Box>
   );
 }

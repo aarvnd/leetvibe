@@ -10,6 +10,31 @@ export interface AiTurn {
   text: string;
 }
 
+/** Background of text selected with the mouse */
+export const SELECTED = '#264F78';
+
+/** Every line the chat shows, wrapped to the pane width. */
+export function aiLines(turns: AiTurn[], streaming: string | null, width: number): Array<{ text: string; color?: string }> {
+  const lines: Array<{ text: string; color?: string }> = [];
+  const all: AiTurn[] = streaming == null ? turns : [...turns, { role: 'assistant', text: streaming || '…' }];
+  for (const turn of all) {
+    if (lines.length > 0) lines.push({ text: '' });
+    if (turn.role === 'user') {
+      for (const line of wrapText(`❯ ${turn.text}`, width)) lines.push({ text: line, color: C.accent });
+    } else {
+      for (const line of wrapText(turn.text, width)) lines.push({ text: line });
+    }
+  }
+  return lines;
+}
+
+/** Which of those lines fit: `back` = lines scrolled up from the newest one. */
+export function aiWindow(count: number, height: number, back: number): { start: number; end: number } {
+  const room = Math.max(1, height - 3);
+  const end = Math.max(Math.min(room, count), count - back);
+  return { start: Math.max(0, end - room), end };
+}
+
 /** Chat with a local model about the open problem. */
 export function AiPane({
   server,
@@ -20,6 +45,7 @@ export function AiPane({
   height,
   width,
   back = 0,
+  pick,
 }: {
   /** undefined = still looking, null = none found */
   server: AiServer | null | undefined;
@@ -32,6 +58,8 @@ export function AiPane({
   /** Lines scrolled up from the end */
   back?: number;
   width: number;
+  /** Mouse selection: the selected columns of a line (index into aiLines), if any */
+  pick?: (row: number) => [number, number] | null;
 }) {
   if (server === undefined) {
     return (
@@ -68,20 +96,9 @@ export function AiPane({
     );
   }
 
-  const lines: Array<{ text: string; color?: string }> = [];
-  const all: AiTurn[] = streaming == null ? turns : [...turns, { role: 'assistant', text: streaming || '…' }];
-  for (const turn of all) {
-    if (lines.length > 0) lines.push({ text: '' });
-    if (turn.role === 'user') {
-      for (const line of wrapText(`❯ ${turn.text}`, width)) lines.push({ text: line, color: C.accent });
-    } else {
-      for (const line of wrapText(turn.text, width)) lines.push({ text: line });
-    }
-  }
-  const room = Math.max(1, height - 3);
-  // `back` = lines scrolled up from the newest one
-  const end = Math.max(Math.min(room, lines.length), lines.length - back);
-  const shown = lines.slice(Math.max(0, end - room), end);
+  const lines = aiLines(turns, streaming, width);
+  const { start, end } = aiWindow(lines.length, height, back);
+  const shown = lines.slice(start, end);
 
   return (
     <Box flexDirection="column" height={height}>
@@ -89,17 +106,28 @@ export function AiPane({
         {server.name} · {server.model} · {serverPlace(server.baseUrl)}
         {end < lines.length ? ` · ${lines.length - end} more lines below` : ''}
       </Text>
-      <Box flexDirection="column" height={room}>
+      <Box flexDirection="column" height={Math.max(1, height - 3)}>
         {shown.length === 0 ? (
           <Text color={C.muted} wrap="wrap">
             Ask anything about this problem, or pick a quick action below.
           </Text>
         ) : (
-          shown.map((line, index) => (
-            <Text key={index} color={line.color} wrap="truncate-end">
-              {line.text || ' '}
-            </Text>
-          ))
+          shown.map((line, index) => {
+            const columns = pick?.(start + index);
+            return columns ? (
+              <Text key={index} color={line.color} wrap="truncate-end">
+                {line.text.slice(0, columns[0])}
+                <Text backgroundColor={SELECTED} color="white">
+                  {line.text.slice(columns[0], columns[1]) || ' '}
+                </Text>
+                {line.text.slice(columns[1])}
+              </Text>
+            ) : (
+              <Text key={index} color={line.color} wrap="truncate-end">
+                {line.text || ' '}
+              </Text>
+            );
+          })
         )}
       </Box>
       <Text wrap="truncate-end">

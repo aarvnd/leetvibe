@@ -20,6 +20,7 @@ const KEYS: Array<[string, string]> = [
   ['h', 'Your past submissions and their code'],
   ['tab', 'Switch Code / Result / Submissions / AI'],
   ['[  ]', 'Scroll the result'],
+  ['drag', 'Select text with the mouse; it is copied when you let go'],
   ['esc', 'Go back'],
 ];
 

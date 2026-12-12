@@ -34,13 +34,14 @@ import {
 } from '../lib/workspace.js';
 import { fetchItem, toItem } from '../sync/index.js';
 import { jobs } from '../sync/jobs.js';
-import { AiPane, type AiTurn } from './AiPane.js';
+import { AiPane, aiLines, aiWindow, SELECTED, type AiTurn } from './AiPane.js';
 import { HistoryPane, submittedAt } from './HistoryPane.js';
 import { codeGeometry, CodePane } from './CodePane.js';
 import { useScreenMouse } from './mouse.js';
 import { useApp } from './context.js';
 import { C, difficultyColor, Keys, Pill, TitleBar, type KeyItem } from './kit.js';
-import { ResultPanel, verdictLines } from './ResultPanel.js';
+import { pickColumns, pickedText, pickRange, type Pick } from './pick.js';
+import { lineText, ResultPanel, resultStart, verdictLines } from './ResultPanel.js';
 import { StatusLine } from './StatusLine.js';
 import { applyKey, errorMessage, Spinner, useKeys, useTermSize } from './util.js';
 
@@ -65,7 +66,6 @@ const TAB_NAMES: Record<Tab, string> = {
 const HEADING = /^(Example \d+:|Constraints:|Note:|Follow[- ]up:)\s*(.*)$/;
 const LABEL = /^(\s*)(Input|Output|Explanation):(.*)$/;
 
-const SELECTED = '#264F78';
 
 /** One line of the problem statement, with headings and labels colored. */
 function StatementLine({ line, from, to }: { line: string; from?: number; to?: number }) {
@@ -156,7 +156,9 @@ export function ProblemView({ slug }: { slug: string }) {
   const codeTop = useRef(0);
   const followed = useRef(0);
   /** Mouse selection in the statement: line and column of both ends */
-  const [picked, setPicked] = useState<{ a: [number, number]; b: [number, number] } | null>(null);
+  const [picked, setPicked] = useState<Pick | null>(null);
+  /** Mouse selection in the right pane (AI answer, a submission's code, the result) */
+  const [panePick, setPanePick] = useState<Pick | null>(null);
   const [, repaint] = useState(0);
 
   const [server, setServer] = useState<AiServer | null | undefined>(undefined);
@@ -197,6 +199,10 @@ export function ProblemView({ slug }: { slug: string }) {
   const statementHeight = sideBySide ? total : Math.max(3, Math.floor((total - 3) * 0.4));
   const paneHeight = sideBySide ? total : Math.max(3, total - 3 - statementHeight);
   const contentHeight = paneHeight - 1;
+  /** First line shown of the submission being looked at */
+  const viewTop = viewing
+    ? Math.min(paneScroll, Math.max(0, viewing.code.split('\n').length - (contentHeight - 1)))
+    : 0;
   const paneWidth = rightBox - 4;
 
   const lang = problem ? pickLanguage(problem, config.lang) : config.lang;
@@ -468,22 +474,30 @@ export function ProblemView({ slug }: { slug: string }) {
   };
 
   // Statement selection in reading order
-  const pickedRange = (() => {
-    if (!picked) return null;
-    const [first, last] =
-      picked.a[0] < picked.b[0] || (picked.a[0] === picked.b[0] && picked.a[1] <= picked.b[1])
-        ? [picked.a, picked.b]
-        : [picked.b, picked.a];
-    return first[0] === last[0] && first[1] === last[1] ? null : { first, last };
-  })();
-  const pickedColumns = (row: number): [number, number] | null => {
-    if (!pickedRange || row < pickedRange.first[0] || row > pickedRange.last[0]) return null;
-    const length = (description[row] ?? '').length;
-    return [
-      row === pickedRange.first[0] ? Math.min(length, pickedRange.first[1]) : 0,
-      row === pickedRange.last[0] ? Math.min(length, pickedRange.last[1]) : length,
-    ];
+  const pickedRange = pickRange(picked);
+  const pickedColumns = (row: number) => pickColumns(pickedRange, row, (description[row] ?? '').length);
+
+  /** The text the right pane shows now, where its lines start on screen, and the first line shown */
+  const paneText = (): { lines: string[]; top: number; y: number; x: number } | null => {
+    if (tab === 'ai' && server) {
+      const lines = aiLines(turns, streaming, paneWidth).map((line) => line.text);
+      return { lines, top: aiWindow(lines.length, contentHeight, aiBack).start, y: paneY + 2, x: paneX };
+    }
+    if (tab === 'history' && viewing) {
+      const lines = viewing.code.split('\n');
+      const { gutter } = codeGeometry({ lines, row: 0, col: 0 }, paneWidth, false);
+      return { lines, top: viewTop, y: paneY + 2, x: paneX + gutter + 1 };
+    }
+    if (tab === 'result' && verdict) {
+      const lines = verdictLines(verdict).map(lineText);
+      return { lines, top: resultStart(lines.length, contentHeight, paneScroll), y: paneY + 1, x: paneX };
+    }
+    return null;
   };
+  const panePickedRange = pickRange(panePick);
+  useEffect(() => setPanePick(null), [tab, viewing, verdict]);
+  const paneColumns = (lines: string[]) => (row: number) => pickColumns(panePickedRange, row, (lines[row] ?? '').length);
+
   const copy = (text: string, what: string) => {
     if (!text) return;
     copyText(text);
@@ -514,6 +528,29 @@ export function ProblemView({ slug }: { slug: string }) {
       }
       return;
     }
+    // Selecting text in the right pane: the AI answer, a submission's code, the result
+    const text = paneText();
+    if (text) {
+      const bottom = tab === 'ai' ? text.y + Math.max(1, contentHeight - 3) : paneY + contentHeight + 1;
+      const over = event.y >= text.y && event.y < bottom && event.x >= paneX && event.x < paneX + paneWidth;
+      const spot: [number, number] = [
+        Math.max(0, Math.min(text.lines.length - 1, text.top + event.y - text.y)),
+        Math.max(0, event.x - text.x),
+      ];
+      if (event.kind === 'down' && over) {
+        setPicked(null);
+        return setPanePick({ a: spot, b: spot });
+      }
+      if (event.kind === 'drag' && panePick) return setPanePick({ a: panePick.a, b: spot });
+      if (event.kind === 'up' && panePick) {
+        if (panePickedRange) return copy(pickedText(panePickedRange, text.lines), 'the selected text');
+        // A plain click: what a click there did before
+        setPanePick(null);
+        if (tab === 'ai') openAi();
+        return;
+      }
+    }
+    if (event.kind === 'down' && panePick) setPanePick(null);
     // The statement text starts at row 4, column 3 in both layouts.
     const overStatement =
       event.y >= 4 && event.y < 4 + statementHeight && event.x >= 2 && event.x < leftBox && (sideBySide || !inPane);
@@ -907,16 +944,22 @@ export function ProblemView({ slug }: { slug: string }) {
                 <CodePane
                   editor={{ lines: viewing.code.split('\n'), row: 0, col: 0 }}
                   lang={viewing.item.lang}
-                  top={Math.min(paneScroll, Math.max(0, viewing.code.split('\n').length - (contentHeight - 1)))}
+                  top={viewTop}
                   height={contentHeight - 1}
                   width={paneWidth}
                   focused={false}
+                  pick={paneColumns(viewing.code.split('\n'))}
                 />
               </Box>
             ) : tab === 'history' ? (
               <HistoryPane list={subs} error={subsError} signedIn={Boolean(user)} pick={subPick} height={contentHeight} />
             ) : tab === 'result' && verdict ? (
-              <ResultPanel verdict={verdict} height={contentHeight} scroll={resultScroll} />
+              <ResultPanel
+                verdict={verdict}
+                height={contentHeight}
+                scroll={resultScroll}
+                pick={paneColumns(verdictLines(verdict).map(lineText))}
+              />
             ) : (
               <AiPane
                 server={server}
@@ -927,6 +970,7 @@ export function ProblemView({ slug }: { slug: string }) {
                 height={contentHeight}
                 width={paneWidth}
                 back={aiBack}
+                pick={paneColumns(aiLines(turns, streaming, paneWidth).map((line) => line.text))}
               />
             )}
           </Box>

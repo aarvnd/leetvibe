@@ -76,6 +76,7 @@ export function CodePane({
   height,
   width,
   focused,
+  pick,
 }: {
   editor: EditorState;
   lang: string;
@@ -84,6 +85,8 @@ export function CodePane({
   height: number;
   width: number;
   focused: boolean;
+  /** Mouse selection when not editing: the selected columns of a line, if any */
+  pick?: (row: number) => [number, number] | null;
 }) {
   const { gutter, room, shift } = codeGeometry(editor, width, focused);
   const range = focused ? selection(editor) : null;
@@ -94,8 +97,9 @@ export function CodePane({
         const row = top + index;
         const current = focused && row === editor.row;
         const inRange = range != null && row >= range.start.row && row <= range.end.row;
-        const from = inRange ? (row === range.start.row ? range.start.col : 0) - shift : -1;
-        const to = inRange ? (row === range.end.row ? range.end.col : line.length) - shift : -1;
+        const picked = focused ? null : pick?.(row);
+        const from = picked ? picked[0] : inRange ? (row === range.start.row ? range.start.col : 0) - shift : -1;
+        const to = picked ? picked[1] : inRange ? (row === range.end.row ? range.end.col : line.length) - shift : -1;
         return (
           <Text key={row} wrap="truncate-end">
             <Text color={current ? C.accent : C.faint}>{String(row + 1).padStart(gutter)} </Text>
