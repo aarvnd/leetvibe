@@ -139,10 +139,13 @@ submission is pushed in the background, and "Backfill old solutions" copies your
 | `/update` | Check for a new version now and install it |
 | `/login`, `/logout` | Sign in or out |
 | `/help` | Commands and keys |
+| `/quit` | Exit LeetVibe (a running GitHub push finishes first) |
 
 In a problem: `e` edit in the right pane (`esc` when done, `ctrl+r` runs while editing), `o` open your
 own editor, `r` run, `s` submit, `a` AI help, `t` edit testcases, `g` push to GitHub, `h` your
-submissions, `tab` switch Code / Result / Submissions / AI, `esc` back.
+submissions, `tab` switch Code / Result / Submissions / AI, `esc` back. Also: `c` copy the whole question,
+`l` change language, `x` reset to the starter code (asks first), `[` and `]` scroll the result, and `w`
+keep waiting when LeetCode has not returned a verdict yet (nothing is resubmitted).
 
 While editing: drag with the mouse or hold `shift` with the arrow keys to select, `ctrl+a` select all,
 `ctrl+x` delete the selection (or the current line), `ctrl+k` reset to the starter code, `ctrl+l`
@@ -155,7 +158,8 @@ terminal's own text selection needs a modifier key (`fn` in Apple Terminal, `opt
 Ghostty, `shift` in Windows Terminal and most Linux terminals). To turn mouse support off, set
 `"mouse": false` in `~/.config/leetvibe/config.json`.
 
-Solutions are saved in `~/leetvibe/<number>-<slug>/`.
+Solutions are saved in `~/leetvibe/<number>-<slug>/`, with the number padded to four digits, e.g.
+`~/leetvibe/0001-two-sum/`.
 
 ## How sign-in works
 
@@ -235,7 +239,9 @@ github.com/settings/emails first. LeetVibe refuses placeholder addresses such as
 
 Each accepted solution becomes one commit: `<number>-<slug>/<slug>.<ext>` plus a `README.md` with the
 problem statement, and a message like `Time: 2 ms (98.50%) | Memory: 44 MB (60.10%) - LeetVibe`. A
-folder that already exists for the same problem is reused, so repos made with LeetSync keep working.
+folder that already exists for the same problem is reused, so repos made with LeetSync keep working. The
+very first push to an empty repo with a token is the one exception: GitHub takes the two files as two
+commits.
 
 Pushes and the backfill run in the background; the status line shows what they are doing. If
 LeetCode rate limits a backfill, LeetVibe first slows down, then waits 1, 2 and 4 minutes, and stops
