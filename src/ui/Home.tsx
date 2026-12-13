@@ -76,14 +76,14 @@ export function Home() {
         return go({ name: 'github', repo: args || undefined });
       case 'ai':
         setNotice('Looking for a local model…');
-        void detectAi(args ? { baseUrl: config.ai?.baseUrl ?? '', model: args } : config.ai).then((server) => {
+        void detectAi(args ? { ...config.ai, baseUrl: config.ai?.baseUrl ?? '', model: args } : config.ai).then((server) => {
           if (!server) {
             return setNotice('No local model is running. Start Ollama or LM Studio (or turn on Apple Intelligence on a Mac), then try /ai again.');
           }
           if (args && !server.models.includes(args)) {
             return setNotice(`${server.name} has no model "${args}". Available: ${server.models.join(', ')}`);
           }
-          if (args) setConfig({ ...config, ai: { baseUrl: config.ai?.baseUrl ?? '', model: args } });
+          if (args) setConfig({ ...config, ai: { ...config.ai, baseUrl: config.ai?.baseUrl ?? '', model: args } });
           setNotice(
             `${server.name} · using ${server.model}` +
               (server.models.length > 1 ? ` · others: ${server.models.filter((m) => m !== server.model).join(', ')} (/ai <model> to switch)` : ''),

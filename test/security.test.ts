@@ -146,6 +146,9 @@ describe('auto update', () => {
     expect(decide({ ...base, enabled: true, global: true })).toEqual({ kind: 'installing', version: '0.2.0' });
     expect(decide({ ...base, enabled: false, global: true })).toEqual({ kind: 'available', version: '0.2.0' });
     expect(decide({ ...base, enabled: true, global: false })).toEqual({ kind: 'available', version: '0.2.0' });
+    // An install for this version was already started and this is still the old version: do not try again.
+    expect(decide({ ...base, enabled: true, global: true, attempted: '0.2.0' })).toEqual({ kind: 'available', version: '0.2.0' });
+    expect(decide({ ...base, enabled: true, global: true, attempted: '0.1.9' })).toEqual({ kind: 'installing', version: '0.2.0' });
     expect(decide({ latest: null, current: '0.1.0', enabled: true, global: true })).toEqual({ kind: 'none' });
     expect(decide({ latest: '0.1.0', current: '0.1.0', enabled: true, global: true })).toEqual({ kind: 'none' });
   });

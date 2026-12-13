@@ -45,9 +45,13 @@ export function decide(input: {
   enabled: boolean;
   /** Installed with `npm install -g`, so npm can replace it */
   global: boolean;
+  /** Version a background install was already started for on an earlier start */
+  attempted?: string | null;
 }): UpdateState {
   if (!input.latest || !isNewer(input.latest, input.current)) return { kind: 'none' };
-  return input.enabled && input.global
+  // Still on the old version after an install was started: it did not work, so say so
+  // (a notice that points at /update) instead of quietly trying again on every start.
+  return input.enabled && input.global && input.attempted !== input.latest
     ? { kind: 'installing', version: input.latest }
     : { kind: 'available', version: input.latest };
 }
@@ -75,13 +79,31 @@ async function latestVersion(fresh = false): Promise<string | null> {
   } catch {
     return null; // offline: try again next start
   }
+  remember({ checkedAt: Date.now(), latest });
+  return latest;
+}
+
+interface Remembered {
+  checkedAt?: number;
+  latest?: string | null;
+  attempted?: string;
+}
+
+function remembered(): Remembered {
+  try {
+    return JSON.parse(fs.readFileSync(stateFile, 'utf8')) as Remembered;
+  } catch {
+    return {};
+  }
+}
+
+function remember(patch: Remembered): void {
   try {
     ensureConfigDir();
-    fs.writeFileSync(stateFile, JSON.stringify({ checkedAt: Date.now(), latest }));
+    fs.writeFileSync(stateFile, JSON.stringify({ ...remembered(), ...patch }));
   } catch {
-    // not being able to remember the check is harmless
+    // not being able to remember is harmless
   }
-  return latest;
 }
 
 const npm = process.platform === 'win32' ? 'npm.cmd' : 'npm';
@@ -154,8 +176,10 @@ export async function startAutoUpdate(enabled: boolean): Promise<void> {
   try {
     const latest = await latestVersion();
     if (!latest || !isNewer(latest, VERSION)) return;
-    state = decide({ latest, current: VERSION, enabled, global: enabled && (await installedGlobally()) });
+    const attempted = remembered().attempted;
+    state = decide({ latest, current: VERSION, enabled, global: enabled && (await installedGlobally()), attempted });
     if (state.kind === 'installing') {
+      remember({ attempted: state.version });
       // The exact version that was checked, not "latest": what is installed is what was announced.
       spawn(npm, ['install', '-g', `${PACKAGE}@${state.version}`], { stdio: 'ignore', detached: true, shell })
         .on('error', () => {})

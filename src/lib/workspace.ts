@@ -71,10 +71,13 @@ export function readTestcases(config: Config, problem: Problem): string {
   return fs.readFileSync(ensureTestcases(config, problem), 'utf8').replace(/\n+$/, '');
 }
 
-const GUI_EDITORS = new Set(['code', 'cursor', 'windsurf', 'zed', 'subl', 'mate', 'idea', 'open']);
+const GUI_EDITORS = new Set(['code', 'cursor', 'windsurf', 'zed', 'subl', 'mate', 'idea', 'open', 'notepad']);
 
-function onPath(command: string): boolean {
-  return spawnSync('which', [command], { stdio: 'ignore' }).status === 0;
+/** True when the command can be started: a file that exists, or a name found on the PATH. */
+export function onPath(command: string): boolean {
+  if (command.includes('/') || command.includes('\\')) return fs.existsSync(command);
+  const finder = process.platform === 'win32' ? 'where' : 'which';
+  return spawnSync(finder, [command], { stdio: 'ignore' }).status === 0;
 }
 
 export function resolveEditor(config: Config): { command: string; args: string[]; gui: boolean } {
@@ -85,7 +88,7 @@ export function resolveEditor(config: Config): { command: string; args: string[]
     else if (process.platform === 'darwin' && fs.existsSync('/Applications/Visual Studio Code.app')) {
       parts = ['open', '-a', 'Visual Studio Code'];
     } else if (onPath('vim')) parts = ['vim'];
-    else parts = ['nano'];
+    else parts = [process.platform === 'win32' ? 'notepad' : 'nano'];
   }
   const command = parts[0]!;
   return { command, args: parts.slice(1), gui: GUI_EDITORS.has(path.basename(command)) };
@@ -95,22 +98,28 @@ export function resolveEditor(config: Config): { command: string; args: string[]
  * Open a file in the user's editor.
  * GUI editors open in the background and the app stays usable.
  * Terminal editors take over the terminal until they exit.
+ * 'missing' = the editor command is not on this computer; nothing was opened.
  */
-export function openInEditor(config: Config, file: string): 'background' | 'done' {
+export function openInEditor(config: Config, file: string): 'background' | 'done' | 'missing' {
   const editor = resolveEditor(config);
+  if (!onPath(editor.command)) return 'missing';
   if (editor.gui) {
     const args = editor.args.filter((arg) => arg !== '-w' && arg !== '--wait');
-    spawn(editor.command, [...args, file], { detached: true, stdio: 'ignore' }).unref();
+    // Without a listener, a failed start would end the whole app.
+    spawn(editor.command, [...args, file], { detached: true, stdio: 'ignore' })
+      .on('error', () => {})
+      .unref();
     return 'background';
   }
   const stdin = process.stdin;
   const wasRaw = stdin.isTTY && stdin.isRaw;
   if (wasRaw) stdin.setRawMode(false);
+  let failed = false;
   try {
-    suspendMouse(() => spawnSync(editor.command, [...editor.args, file], { stdio: 'inherit' }));
+    failed = Boolean(suspendMouse(() => spawnSync(editor.command, [...editor.args, file], { stdio: 'inherit' })).error);
   } finally {
     if (wasRaw) stdin.setRawMode(true);
     process.stdout.write('\x1b[2J\x1b[3J\x1b[H');
   }
-  return 'done';
+  return failed ? 'missing' : 'done';
 }

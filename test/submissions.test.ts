@@ -82,3 +82,15 @@ describe('submission history', () => {
     expect(answerCode('Just a hint.')).toBeNull();
   });
 });
+
+describe('last accepted code in a language', () => {
+  const details = { submissionDetails: { code: 'class Solution {}', runtimeDisplay: '1 ms', runtimePercentile: 90, memoryDisplay: '40 MB', memoryPercentile: 50 } };
+
+  it('skips a newer accepted submission in another language', async () => {
+    const { client, asked } = fakeClient({ submissionList: list, submissionDetails: details });
+    expect((await latestAccepted(client, 'two-sum', 'java'))?.id).toBe('10');
+    expect(asked.at(-1)!.variables).toEqual({ submissionId: 10 });
+    expect((await latestAccepted(client, 'two-sum'))?.id).toBe('20');
+    expect(await latestAccepted(client, 'two-sum', 'rust')).toBeNull();
+  });
+});
