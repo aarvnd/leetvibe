@@ -28,6 +28,7 @@ import {
   ensureTestcases,
   languageName,
   openInEditor,
+  resolveEditor,
   pickLanguage,
   readTestcases,
   solutionPath,
@@ -409,6 +410,9 @@ export function ProblemView({ slug }: { slug: string }) {
 
   const openOutside = (target: string) => {
     const result = openInEditor(config, target);
+    if (result === 'missing') {
+      return setNotice(`Could not start "${resolveEditor(config).command}". Set your editor with /editor <command>.`);
+    }
     setNotice(
       result === 'background'
         ? `Opened ${target} in your editor`

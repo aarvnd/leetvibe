@@ -350,3 +350,16 @@ describe('sheets', () => {
     expect(rows[1]).toEqual({ kind: 'problem', slug: first.slugs[0] });
   });
 });
+
+describe('opening an editor', () => {
+  const config = { lang: 'python3', workspace: '/tmp/leetvibe-test' };
+
+  it('says so when the editor is not on this computer, instead of starting it', async () => {
+    const { openInEditor, onPath } = await import('../src/lib/workspace.js');
+    expect(onPath('leetvibe-no-such-editor')).toBe(false);
+    expect(onPath('/no/such/folder/editor')).toBe(false);
+    // "code" is a GUI editor name; a path that does not exist must not be spawned.
+    expect(openInEditor({ ...config, editor: '/no/such/folder/code' }, '/tmp/x.py')).toBe('missing');
+    expect(openInEditor({ ...config, editor: 'leetvibe-no-such-editor' }, '/tmp/x.py')).toBe('missing');
+  });
+});
