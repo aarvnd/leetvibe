@@ -332,9 +332,14 @@ export async function submissionCode(client: Client, id: string, slug: string): 
   };
 }
 
-/** The most recent accepted submission of the signed-in user for a problem, with its code. */
-export async function latestAccepted(client: Client, slug: string): Promise<AcceptedSubmission | null> {
-  const accepted = (await submissionList(client, slug)).find((item) => item.status === 'Accepted');
+/**
+ * The most recent accepted submission of the signed-in user for a problem, with its code.
+ * With `lang`, the most recent accepted one in that language.
+ */
+export async function latestAccepted(client: Client, slug: string, lang?: string): Promise<AcceptedSubmission | null> {
+  const accepted = (await submissionList(client, slug)).find(
+    (item) => item.status === 'Accepted' && (!lang || item.lang === lang),
+  );
   if (!accepted) return null;
   const detail = await submissionCode(client, accepted.id, slug);
   if (!detail) return null;

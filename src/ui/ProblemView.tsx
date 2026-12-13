@@ -235,7 +235,7 @@ export function ProblemView({ slug }: { slug: string }) {
     // Solved before, but not on this computer: show the last accepted code instead of the starter.
     if (saved || !user || problem.status !== 'ac') return;
     let alive = true;
-    latestAccepted(client, problem.slug)
+    latestAccepted(client, problem.slug, lang)
       .then((accepted) => {
         if (!alive || !accepted || accepted.lang !== lang || touched.current || fs.existsSync(file)) return;
         dispatch({ type: 'set', text: accepted.code });
