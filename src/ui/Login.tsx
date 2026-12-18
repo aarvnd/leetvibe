@@ -1,6 +1,6 @@
 import { Box, Text } from 'ink';
 import { useEffect, useRef, useState } from 'react';
-import { ConnectCancelled, INSTALL_URL, startConnect } from '../auth/connect.js';
+import { ConnectCancelled, EDGE_INSTALL_URL, INSTALL_URL, startConnect } from '../auth/connect.js';
 import { detectSession, verifySession } from '../auth/detect.js';
 import { parsePasted } from '../auth/paste.js';
 import type { Session } from '../auth/store.js';
@@ -83,6 +83,7 @@ function ConnectWait({ code, url, onCancel }: { code: string; url: string; onCan
         <Text> </Text>
         <Text color={C.muted}>No page? Open {url} yourself. First time: the page helps you add the extension.</Text>
         <Text color={C.muted}>Extension: {INSTALL_URL}</Text>
+        <Text color={C.muted}>In Edge: {EDGE_INSTALL_URL}</Text>
       </Box>
       <Text> </Text>
       <Keys

@@ -208,6 +208,19 @@ describe('extension sign-in server', () => {
     await expect(connect.done).rejects.toThrow('cancelled');
   });
 
+  it('offers the Edge listing to Edge and the Chrome listing to other browsers', async () => {
+    const { connect, controller, html } = await start();
+    const { INSTALL_URL, EDGE_INSTALL_URL } = await import('../src/auth/connect.js');
+    const edge = 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36 Edg/131.0.0.0';
+    const inEdge = await (await fetch(connect.url, { headers: { 'user-agent': edge } })).text();
+    expect(inEdge).toContain(`href="${EDGE_INSTALL_URL}"`);
+    expect(inEdge).not.toContain(INSTALL_URL);
+    expect(html).toContain(`href="${INSTALL_URL}"`);
+    expect(html).not.toContain(EDGE_INSTALL_URL);
+    controller.abort();
+    await expect(connect.done).rejects.toThrow('cancelled');
+  });
+
   it('refuses a web page, a wrong token and a wrong host', async () => {
     const { connect, controller, token, post } = await start();
     expect((await post({ origin: 'https://evil.example', 'x-leetvibe-token': token })).status).toBe(403);
