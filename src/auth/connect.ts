@@ -13,8 +13,15 @@ import type { Session } from './store.js';
  * network: the server is bound to the loopback address, takes one sign-in and closes.
  */
 
-/** Chrome Web Store listing; Edge, Brave and other Chromium browsers install from it too. */
+/** Chrome Web Store listing; Brave and other Chromium browsers install from it too. */
 export const INSTALL_URL = 'https://chromewebstore.google.com/detail/leetvibe-connect/kgpoeacmgmkfjkhngellhhndedkemham';
+/** Edge Add-ons listing, so Edge does not ask to allow another store first. */
+export const EDGE_INSTALL_URL = 'https://microsoftedge.microsoft.com/addons/detail/leetvibe-connect/llpflpleflbcbbhiemohpkfhfipknlij';
+
+/** The store listing for the browser that asked for the sign-in page. */
+export function installUrl(userAgent: unknown): string {
+  return typeof userAgent === 'string' && /\bEdg\//.test(userAgent) ? EDGE_INSTALL_URL : INSTALL_URL;
+}
 const TIMEOUT_MS = 5 * 60 * 1000;
 const MAX_BODY = 16 * 1024;
 const MAX_TRIES = 5;
@@ -41,7 +48,7 @@ function sameToken(given: unknown, expected: string): boolean {
   return crypto.timingSafeEqual(Buffer.from(given), Buffer.from(expected));
 }
 
-function page(code: string, token: string, nonce: string): string {
+function page(code: string, token: string, nonce: string, install: string): string {
   return `<!doctype html>
 <html lang="en">
 <head>
@@ -72,7 +79,7 @@ function page(code: string, token: string, nonce: string): string {
   <section id="found" hidden><p>A LeetVibe Connect window has opened. Check that it shows the same code, then click <b>Connect</b>.</p></section>
   <section id="missing" hidden>
     <p>This browser does not have the LeetVibe Connect extension yet. Add it once, and this page continues by itself.</p>
-    <p><a class="button" href="${INSTALL_URL}" target="_blank" rel="noopener">Get LeetVibe Connect</a></p>
+    <p><a class="button" href="${install}" target="_blank" rel="noopener">Get LeetVibe Connect</a></p>
   </section>
   <section id="done" hidden><p class="good">Signed in. You can close this tab and go back to your terminal.</p></section>
   <section id="closed" hidden><p>This sign-in has ended. Start it again from LeetVibe.</p></section>
@@ -147,7 +154,7 @@ export async function startConnect(options: ConnectOptions): Promise<Connect> {
         'content-security-policy',
         `default-src 'none'; style-src 'unsafe-inline'; script-src 'nonce-${nonce}'; connect-src 'self'; base-uri 'none'; form-action 'none'`,
       );
-      return send(200, page(code, token, nonce), 'text/html');
+      return send(200, page(code, token, nonce, installUrl(request.headers['user-agent'])), 'text/html');
     }
     if (request.method === 'GET' && path === '/status') return send(200, { done: finished });
     if (request.method !== 'POST' || path !== '/session') return send(404, { ok: false });
